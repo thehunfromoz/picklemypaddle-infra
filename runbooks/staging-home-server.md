@@ -23,6 +23,11 @@ home-server ── pmp-staging-backup.timer (02:30) ─► backup.sh ─► /var
 - **The order database (SCRUM-64)** is a Postgres 18 that only integrations can reach (its own
   internal network, no published port). It is started before any update and never replaced by
   one; see "Order database" below.
+- **One tag, any architecture (SCRUM-107).** Images a repo publishes with `platforms:
+  linux/amd64,linux/arm64` (see `docs/working-with-claude.md`) carry both, so the same `:staging`
+  runs on an amd64 host and on an arm64 one, such as a VM on the Mac Studio. If a host can't run a
+  freshly pulled image ("exec format error"), check the image lists its platform:
+  `docker buildx imagetools inspect ghcr.io/thehunfromoz/picklemypaddle-site:staging`.
 - **Pull, not push.** home-server checks GHCR every 2 minutes. GitHub never connects to
   your LAN. The timer only ever runs images that passed CI. The one exception is
   `install.sh`, which runs from a checkout of this repo: by you, or by Claude through

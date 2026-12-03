@@ -15,6 +15,20 @@
 #         staging-extra-images: |                   # optional: same, but ALSO tagged :staging
 #           picklemypaddle-site-editor:test=ghcr.io/thehunfromoz/picklemypaddle-site-editor
 #
+# Multi-architecture images (SCRUM-107), opt-in. By default only linux/amd64 is built, exactly as
+# before. To also publish an arm64 image (for the Mac Studio staging VM):
+#       with:
+#         platforms: linux/amd64,linux/arm64
+#         extra-image-builds: |                    # one line per extra image: local-tag=Dockerfile
+#           picklemypaddle-site-smoke:test=tests/smoke/Dockerfile
+#           picklemypaddle-site-editor:test=Dockerfile.editor
+#         extra-build-args-script: ci/extra-build-args.sh   # optional, prints "<local-tag> ARG=value" lines
+# The amd64 image is still the one the container tests run against and Trivy scans. With more than
+# one platform, EVERY platform is also built on every run (pull requests too, without pushing), and
+# a merge to main publishes the main and extra images as multi-platform images, then checks that
+# each platform can be read back from GHCR. Extra images are rebuilt from their Dockerfile for
+# the published platforms (build context: the repository root).
+#
 # Every PR: build -> the repo's container tests -> Trivy (HIGH/CRITICAL fail).
 # Merge to main: also publish ghcr.io/<owner>/<repo>:staging and :<sha> (extra images
 # first, so they exist before home-server sees the new :staging), then prune old
@@ -51,6 +65,25 @@ on:
           calling repo's container test builds and checks them; they are never released.
         type: string
         default: ''
+      platforms:
+        description: >-
+          Comma-separated platforms to build and publish (linux/amd64 and/or linux/arm64). Must include
+          linux/amd64, which is the image that is tested and scanned. The default publishes amd64 only.
+        type: string
+        default: linux/amd64
+      extra-image-builds:
+        description: >-
+          Needed when platforms lists more than one. Lines of local-tag=Dockerfile for every image in
+          extra-images and staging-extra-images, so each can be rebuilt for every platform. The build
+          context is the repository root.
+        type: string
+        default: ''
+      extra-build-args-script:
+        description: >-
+          Optional script in the calling repo, run after setup-node, that prints one "<local-tag> ARG=value"
+          line per build argument an extra image needs (for example versions read from node_modules).
+        type: string
+        default: ''
       keep-sha-tags:
         type: number
         default: 20
@@ -70,6 +103,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
+      - name: Emulation for the arm64 build (only when more than one platform is asked for)
+        if: contains(inputs.platforms, ',')
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
       - name: Build-time labels
         id: meta
         run: echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
@@ -84,6 +122,8 @@ jobs:
           labels: |
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.created=${{ steps.meta.outputs.created }}
+          # Multi-platform only: keep the layers so the all-platform build below reuses them.
+          cache-to: ${{ contains(inputs.platforms, ',') && 'type=local,dest=/tmp/buildx-cache,mode=max' || '' }}
 
       - if: inputs.setup-node
         uses: pnpm/action-setup@v4
@@ -132,8 +172,105 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
+      - name: Build every platform, and on main publish (extra images first, then :sha and :staging)
+        if: contains(inputs.platforms, ',')
+        env:
+          PLATFORMS: ${{ inputs.platforms }}
+          BUILD_ARGS: ${{ inputs.build-args }}
+          BUILDS: ${{ inputs.extra-image-builds }}
+          ARGS_SCRIPT: ${{ inputs.extra-build-args-script }}
+          EXTRA: ${{ inputs.extra-images }}
+          STAGING_EXTRA: ${{ inputs.staging-extra-images }}
+          SHA: ${{ github.sha }}
+          CREATED: ${{ steps.meta.outputs.created }}
+        run: |
+          set -euo pipefail
+          IFS=, read -ra plats <<<"$PLATFORMS"
+          for p in "${plats[@]}"; do
+            case "$p" in
+              linux/amd64|linux/arm64) ;;
+              *) echo "::error title=platforms::unsupported platform '$p' (supported: linux/amd64, linux/arm64)"; exit 1 ;;
+            esac
+          done
+          if [[ ",$PLATFORMS," != *,linux/amd64,* ]]; then
+            echo "::error title=platforms::linux/amd64 must be listed: it is the image that is tested and scanned"; exit 1
+          fi
+          PUSH=false
+          if [ "$PUBLISH" = true ]; then PUSH=true; fi
+
+          trim() { local s="$1"; s="${s#"${s%%[![:space:]]*}"}"; s="${s%"${s##*[![:space:]]}"}"; printf '%s' "$s"; }
+          labels=(--label "org.opencontainers.image.revision=$SHA" --label "org.opencontainers.image.created=$CREATED")
+          extra_args=""
+          if [ -n "$ARGS_SCRIPT" ]; then extra_args="$(bash "$ARGS_SCRIPT")"; fi
+
+          # The image must list every requested platform once it is on GHCR (a missing one would leave
+          # the arm64 VM unable to pull it).
+          verify() { # verify <ref>
+            local ref="$1" raw p
+            if ! raw="$(docker buildx imagetools inspect --raw "$ref" 2>&1)"; then
+              echo "::error title=publish::$ref was pushed but GHCR doesn't have it: ${raw//$'\n'/ }"; exit 1
+            fi
+            for p in "${plats[@]}"; do
+              if ! jq -e --arg p "$p" 'any(.manifests[]?; (.platform.os + "/" + .platform.architecture) == $p)' <<<"$raw" >/dev/null; then
+                echo "::error title=publish::$ref has no $p image"; exit 1
+              fi
+            done
+            echo "published $ref ($PLATFORMS)"
+          }
+
+          build_extra() { # build_extra <local-tag> <ghcr-repository> <also :staging: yes|no>
+            local src="$1" dest="$2" staging="$3" dockerfile="" k v tag kv
+            local -a args=() out=()
+            while IFS='=' read -r k v; do
+              if [ "$(trim "$k")" = "$src" ]; then dockerfile="$(trim "$v")"; fi
+            done <<<"$BUILDS"
+            if [ -z "$dockerfile" ]; then
+              echo "::error title=publish::platforms lists more than one, but extra-image-builds has no line for $src"; exit 1
+            fi
+            while read -r tag kv; do
+              if [ "$tag" = "$src" ] && [ -n "$kv" ]; then args+=(--build-arg "$kv"); fi
+            done <<<"$extra_args"
+            if [ "$PUSH" = true ]; then
+              out=(--push -t "$dest:$SHA")
+              if [ "$staging" = yes ]; then out+=(-t "$dest:staging"); fi
+            fi
+            docker buildx build --provenance=false --platform "$PLATFORMS" -f "$dockerfile" \
+              "${args[@]}" "${labels[@]}" "${out[@]}" .
+            if [ "$PUSH" = true ]; then
+              verify "$dest:$SHA"
+              if [ "$staging" = yes ]; then verify "$dest:staging"; fi
+            fi
+          }
+
+          build_extras() { # build_extras <lines> <also :staging: yes|no>
+            local src dest
+            while IFS='=' read -r src dest; do
+              src="$(trim "$src")"; dest="$(trim "$dest")"
+              [ -n "$src" ] || continue
+              build_extra "$src" "$dest" "$2"
+            done <<<"$1"
+          }
+
+          # Extras first, so they exist before home-server (or the VM) sees the new :staging.
+          build_extras "$EXTRA" no
+          build_extras "$STAGING_EXTRA" yes
+
+          args=()
+          while IFS= read -r line; do
+            line="$(trim "$line")"
+            if [ -n "$line" ]; then args+=(--build-arg "$line"); fi
+          done <<<"GIT_SHA=$SHA"$'\n'"$BUILD_ARGS"
+          out=()
+          if [ "$PUSH" = true ]; then out=(--push -t "$REMOTE:$SHA" -t "$REMOTE:staging"); fi
+          docker buildx build --provenance=false --platform "$PLATFORMS" "${args[@]}" "${labels[@]}" \
+            --cache-from type=local,src=/tmp/buildx-cache "${out[@]}" .
+          if [ "$PUSH" = true ]; then
+            verify "$REMOTE:$SHA"
+            verify "$REMOTE:staging"
+          fi
+
       - name: Publish (extra images first, then :staging and :sha)
-        if: env.PUBLISH == 'true'
+        if: env.PUBLISH == 'true' && !contains(inputs.platforms, ',')
         env:
           EXTRA: ${{ inputs.extra-images }}
           STAGING_EXTRA: ${{ inputs.staging-extra-images }}
@@ -181,7 +318,9 @@ jobs:
           while IFS='=' read -r _ remote; do remote="${remote//[[:space:]]/}"; [ -n "$remote" ] && pkgs="$pkgs ${remote##*/}"; done <<<"$EXTRA"
           for pkg in $pkgs; do
             # Versions whose tags are ONLY 40-hex commit SHAs (never :staging, vX.Y.Z or untagged),
-            # newest first; delete all but the newest $KEEP.
+            # newest first; delete all but the newest $KEEP. (A multi-platform image is one tagged
+            # version plus untagged per-platform versions; only the tagged one is deleted here, so
+            # the small untagged ones are left behind. SCRUM-107 follow-up.)
             gh api --paginate "/users/$owner/packages/container/$pkg/versions" \
               --jq '.[] | select((.metadata.container.tags|length) > 0 and all(.metadata.container.tags[]; test("^[0-9a-f]{40}$"))) | "\(.created_at) \(.id)"' \
               | sort -r | tail -n +"$((KEEP + 1))" | while read -r _ id; do

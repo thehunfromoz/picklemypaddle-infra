@@ -226,6 +226,11 @@ sit in the `orders` profile, and the gateway answers `/api/*` with 503 while `PM
   its smoke tests, the blog editor (`picklemypaddle-site-editor`: staging only, never released) and
   the integrations service are public. The only release so far is `v0.1.0`, a
   "staging test" prerelease from 8 Oct.
+- **Multi-platform images (SCRUM-107):** the shared `image.yml` can publish linux/amd64 + linux/arm64
+  from one tag (input `platforms`, default amd64 only), so the amd64 VPS and an arm64 staging host
+  (the VM planned on the Mac Studio, to replace home-server) pull the same `:staging` or release tag.
+  A repo opts in with `platforms`, plus `extra-image-builds` for its extra images. The amd64 image
+  is still the one tested and scanned. See `docs/working-with-claude.md`, "CI and releases".
 - **Shared workflows** live in this repo (`.github/workflows/`) and the other repos call them
   `@main`.
 - A cloud session cannot create tags or releases, change repo settings or rulesets, or delete
