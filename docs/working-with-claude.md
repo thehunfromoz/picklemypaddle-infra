@@ -207,6 +207,18 @@ Anything else on home-server (secrets, Tailscale, other apps) is still Attila's.
   `picklemypaddle-site-smoke:<sha>`). A `vX.Y.Z` release re-tags without rebuilding. The
   publish step fails unless every image is readable back from GHCR. All three GHCR
   packages are public (home-server pulls anonymously).
+- **Multi-platform images (SCRUM-107).** `image.yml` takes `platforms` (default `linux/amd64`, so a
+  caller that doesn't opt in sees no change). With `linux/amd64,linux/arm64`: the amd64 image is
+  still the one the container test runs against and Trivy scans; every platform is also built on
+  every run (pull requests too, nothing pushed); a merge to `main` publishes the main and extra
+  images as multi-platform images (extras first) and fails unless each platform reads back from
+  GHCR. Every extra image needs a `local-tag=Dockerfile` line in `extra-image-builds` (context is the
+  repo root); build arguments that aren't fixed come from `extra-build-args-script`, which prints
+  `<local-tag> ARG=value` lines. Extras are rebuilt from their Dockerfile for the published
+  platforms. Release re-tagging (`imagetools create`) already copes with multi-platform images.
+  Pruning removes the tagged SHA version only; the small untagged per-platform versions stay
+  (follow-up). Tests: `tests/image_multiarch_test.py`, which runs the workflow's own shell against a
+  fake `docker`.
 - Shared steps that pipe through `tee` must `set -o pipefail` (fixed 13 Oct; before that, test
   failures never failed a job). Failures surface as `::error` annotations. In infra CI the
   site smoke suite (`EXPECT_STAGING=1`, through the gateway) annotates its failing tests,
