@@ -46,6 +46,7 @@ Where they run:
 | Secrets | gitleaks (`secrets / Secret scan`); `check:secrets` on the built site; dummy keys built at runtime | CI | |
 | Container images | Trivy scan (HIGH and CRITICAL), container tests | CI (image job) | site `.trivyignore` expires 16 Nov 2026 |
 | Multi-platform images (SCRUM-107: amd64 for the VPS, arm64 for the Mac Studio staging VM) | infra `tests/image_multiarch_test.py` (the workflow's own shell against a fake `docker`: every platform built on a PR without pushing, extras published before the main image with the right tags, each platform read back from GHCR, inputs refused when wrong, default stays amd64 only); in a caller that opts in, every platform is built on every PR | infra CI `lint`; the caller's image job | the arm64 variant is not Trivy-scanned separately (same Alpine packages as amd64); that the arm64 images actually run is checked by hand on the arm64 host (UAT); untagged per-platform versions are not pruned |
+| Container images | Trivy scan (HIGH and CRITICAL), container tests | CI (image job) | site `.trivyignore` expires 17 Dec 2026 |
 | Old CPU on home-server (pre x86-64-v2) | integrations container test under QEMU `-cpu Penryn` | CI | the site image isn't run under Penryn (static Caddy, low risk) |
 | Staging and production stacks | compose and Caddyfile rules, loopback-only listeners, internal networks, orders off in production | infra CI `lint`, `site-image` | |
 | Deploy, rollback, recovery | updater tests; production `update.sh` tests | infra CI `updater` | |
