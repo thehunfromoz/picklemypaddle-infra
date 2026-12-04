@@ -7,7 +7,7 @@
 # and deletes backups older than BACKUP_KEEP_DAYS (30). Logs counts and sizes only.
 # Copying the folder off this server is decided in SCRUM-44.
 #
-# The same file runs on staging (home-server) and production (the VPS); it finds the stack's
+# The same file runs on staging (home-vps1) and production (the VPS); it finds the stack's
 # compose file next to itself. Run by the pmp-<stack>-backup timer; by hand: sudo ./backup.sh
 set -euo pipefail
 
