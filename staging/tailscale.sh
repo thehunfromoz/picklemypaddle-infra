@@ -88,7 +88,9 @@ AD_PORT="$(env_get TAILSCALE_ADMIN_HTTPS_PORT)"; AD_PORT="${AD_PORT:-8445}"
   fail "TAILSCALE_ADMIN_HTTPS_PORT must be a port number other than 443, $TS_PORT and $ED_PORT"
 target="http://127.0.0.1:$PORT"
 ts_url="https://$host:$TS_PORT"
-lan_url="http://home-server:$PORT"
+# The name this machine is reached by on the LAN: its own hostname (home-server, home-vps1), or
+# STAGING_LAN_HOST to override it (SCRUM-108: one script serves whichever host runs staging).
+lan_url="http://${STAGING_LAN_HOST:-$(hostname -s)}:$PORT"
 ed_target="http://127.0.0.1:$ED_LOCAL"
 ed_url="https://$host:$ED_PORT"
 ad_target="http://127.0.0.1:$AD_LOCAL"

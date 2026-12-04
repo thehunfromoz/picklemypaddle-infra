@@ -22,6 +22,7 @@ Rules for this file:
 | Retention and erasure | The integrations service, daily (SCRUM-75); Gmail and Resend by [runbook](../runbooks/deletion.md) | Built 30 Oct 2026 |
 | Order emails | Resend (Tokyo region) | Domain verified; staging key and allow-list on home-server (SCRUM-69); no production key yet |
 | Staging | `home-server` on the home LAN | Live ([runbook](../runbooks/staging-home-server.md)) |
+| Staging (next) | `home-vps1`: a UTM Ubuntu 26.04 arm64 VM on the Mac Studio, 2 vCPU / 4 GB / 40 GB like the VPS, tailnet name `home-vps1`; replaces home-server (SCRUM-107, SCRUM-108) | Being set up ([runbook](../runbooks/staging-home-vps1.md)) |
 | Blog editor (Keystatic) | Staging only, on the tailnet at `:8444/keystatic` | Added by SCRUM-34 ([runbook](../runbooks/staging-home-server.md#blog-editor-over-tailscale-scrum-34)) |
 | Code, CI, images | GitHub `thehunfromoz/*`, GHCR | Live |
 | Tickets | Jira `thehunfromoz.atlassian.net`, project SCRUM | Live |
