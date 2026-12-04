@@ -116,8 +116,11 @@ UTM is a normal app, so the VM starts only after you log in to the Mac Studio:
    and publishes a post, a test order completes, the nightly backup ran.
 2. Stop home-server's stack (`sudo docker compose -p pmp-staging down` there, and disable its timers)
    so only one host posts results, polls Stripe and sends test emails.
-3. The follow-up PR renames home-server to home-vps1 in the scripts, docs and the commit-status name
-   (`staging/home-server` → `staging/home-vps1`), and retires the Penryn CPU test (SCRUM-110).
+3. The follow-up PR (SCRUM-110) renamed home-server to home-vps1 in the scripts, docs and the
+   commit-status name (`staging/home-server` → `staging/home-vps1`). The Penryn CPU test in
+   integrations is retired separately. The status name isn't a required check on any repo, so the
+   rename blocks no merge. Commits deployed to home-server earlier keep their old `staging/home-server`
+   status; new ones post `staging/home-vps1`.
 
 ## If something's wrong
 

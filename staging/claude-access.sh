@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Claude Code's access to home-server (SCRUM-92). Called by install.sh:
+# Claude Code's access to home-vps1 (SCRUM-92). Called by install.sh:
 #
 #   sudo ./staging/install.sh --claude-access      on: asks for the Mac's public key (and the
 #                                                  address it connects from), then sets it all up

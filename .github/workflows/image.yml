@@ -7,7 +7,7 @@
 #       permissions: { contents: read, packages: write }
 #       with:
 #         build-args: |
-#           SITE_URL=http://home-server:8088
+#           SITE_URL=http://home-vps1:8088
 #         container-test: ci/container-test.sh      # optional, from the calling repo
 #         setup-node: true                          # install pnpm deps first (for the test script)
 #         extra-images: |                           # optional: local-tag=ghcr-name, pushed as :<sha>
@@ -31,7 +31,7 @@
 #
 # Every PR: build -> the repo's container tests -> Trivy (HIGH/CRITICAL fail).
 # Merge to main: also publish ghcr.io/<owner>/<repo>:staging and :<sha> (extra images
-# first, so they exist before home-server sees the new :staging), then prune old
+# first, so they exist before home-vps1 sees the new :staging), then prune old
 # SHA tags (keeps the newest `keep-sha-tags`; never touches :staging or version tags).
 # Labels: revision (commit), created (build time), source (from the Dockerfile).
 name: Image
@@ -61,7 +61,7 @@ on:
       staging-extra-images:
         description: >-
           Lines of local-tag=ghcr-repository to publish as :<sha> AND :staging, for extra services
-          home-server's updater keeps current (e.g. the staging-only blog editor, SCRUM-34). The
+          home-vps1's updater keeps current (e.g. the staging-only blog editor, SCRUM-34). The
           calling repo's container test builds and checks them; they are never released.
         type: string
         default: ''
@@ -251,7 +251,7 @@ jobs:
             done <<<"$1"
           }
 
-          # Extras first, so they exist before home-server (or the VM) sees the new :staging.
+          # Extras first, so they exist before home-vps1 (or the VM) sees the new :staging.
           build_extras "$EXTRA" no
           build_extras "$STAGING_EXTRA" yes
 
@@ -278,7 +278,7 @@ jobs:
         run: |
           # Each extra image must exist locally, push, and then be readable from GHCR;
           # otherwise fail with the reason (a silently skipped push once left
-          # home-server without smoke tests for days, SCRUM-38).
+          # home-vps1 without smoke tests for days, SCRUM-38).
           push() { # push <local> <remote:tag>
             if ! out="$(docker push -q "$2" 2>&1)"; then
               echo "::error title=publish::pushing $2 failed: ${out//$'\n'/ }"; exit 1

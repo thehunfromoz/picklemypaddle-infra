@@ -66,4 +66,4 @@ hand-edited file is answering for production. Fix that first; submitting a noind
 | Sitemap "Couldn't fetch" for more than a day | `curl` the address above from outside; a 503 means the site container is down (the gateway answers "temporarily unavailable" with `noindex`). |
 | "Page with redirect" for the bare domain | Expected: it redirects to `www`. Only worry if `www` itself redirects. |
 | Google picks a different canonical | The page was reachable at a second address (an old `.com.au`, a `:8088` staging link). Check `curl -s <address> \| grep canonical`. |
-| Staging pages appear in search | Staging gateway not installed or stale: `git pull && sudo ./staging/install.sh` on home-server, then `curl -sI http://home-server:8088/ \| grep -i x-robots-tag`. |
+| Staging pages appear in search | Staging gateway not installed or stale: `git pull && sudo ./staging/install.sh` on home-vps1, then `curl -sI http://home-vps1:8088/ \| grep -i x-robots-tag`. |

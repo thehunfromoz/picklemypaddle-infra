@@ -107,8 +107,8 @@ verify_live() { # verify_live <commit the running release was built from>
     return 1
   fi
   page="$(site_get / 2>/dev/null)" || { REASON="the home page does not load"; return 1; }
-  if grep -qi 'home-server' <<<"$page"; then
-    REASON="the home page still points at the staging address (home-server): this image was built with the staging SITE_URL"
+  if grep -qiE 'home-(server|vps1)' <<<"$page"; then
+    REASON="the home page still points at the staging address (home-server or home-vps1): this image was built with the staging SITE_URL"
     return 1
   fi
   robots="$(site_get /robots.txt 2>/dev/null)" || { REASON="/robots.txt is missing"; return 1; }
@@ -116,12 +116,12 @@ verify_live() { # verify_live <commit the running release was built from>
     REASON="/robots.txt blocks the whole site (a staging setting)"
     return 1
   fi
-  if grep -qi 'home-server' <<<"$robots"; then REASON="/robots.txt points at the staging address (home-server)"; return 1; fi
+  if grep -qiE 'home-(server|vps1)' <<<"$robots"; then REASON="/robots.txt points at the staging address (home-server or home-vps1)"; return 1; fi
   # SCRUM-36: the site serves /sitemap.xml. Releases before that served /sitemap-index.xml, and
   # rolling back to one of them must still pass.
   sitemap="$(site_get /sitemap.xml 2>/dev/null)" || sitemap="$(site_get /sitemap-index.xml 2>/dev/null)" ||
     { REASON="neither /sitemap.xml nor /sitemap-index.xml is served"; return 1; }
-  if grep -qi 'home-server' <<<"$sitemap"; then REASON="the sitemap points at the staging address (home-server)"; return 1; fi
+  if grep -qiE 'home-(server|vps1)' <<<"$sitemap"; then REASON="the sitemap points at the staging address (home-server or home-vps1)"; return 1; fi
   css="$(site_get /env.css 2>/dev/null)" || css=""
   if grep -q 'display: *block' <<<"$css"; then REASON="/env.css reveals the staging-only elements (Preview ribbon, test-order notice)"; return 1; fi
   return 0

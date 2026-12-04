@@ -1,13 +1,13 @@
 # Claude Code on the Mac: setup, plugins and the kill switch
 
 Jira: SCRUM-92 (4 Nov 2026). From now on Claude builds PickleMyPaddle with **Claude Code on the Mac
-Studio**, not only in cloud sessions. On the Mac it can run Docker, reach home-server (through
+Studio**, not only in cloud sessions. On the Mac it can run Docker, reach home-vps1 (through
 `pmp-staging` only, [staging runbook](staging-home-server.md#claude-codes-access-scrum-92)), merge
 PRs in a batch you approved, and read CI logs. How we work is in
 [docs/working-with-claude.md](../docs/working-with-claude.md).
 
 **What Claude can reach on the Mac:** only the project folder `~/Projects/picklemypaddle` and its
-own settings in `~/.claude`. Not the rest of your home folder, and **not** the mounted home-server
+own settings in `~/.claude`. Not the rest of your home folder, and **not** the mounted home-server or home-vps1
 home directory (it carries your user's access to everything there), so the project folder must
 not be inside that mount.
 
@@ -84,11 +84,11 @@ That adds it at local scope (this folder, this Mac). Then, in Claude Code, `/mcp
 Authenticate, and sign in to `thehunfromoz.atlassian.net` in the browser. Atlassian's current address
 is the `v2` one above (checked 5 Nov 2026; the old `v1` address is retired).
 
-### 4. The SSH key for home-server
+### 4. The SSH key for home-vps1
 
-Claude reaches home-server **over the tailnet**, not the LAN: Tailscale must be signed in on the Mac
-(the same tailnet as home-server). MagicDNS puts even a plain `ssh home-server` from the Mac on
-the tailnet: observed 5 Nov 2026, it arrived on home-server (`SSH_CLIENT`) from the Mac's tailnet
+Claude reaches home-vps1 **over the tailnet**, not the LAN: Tailscale must be signed in on the Mac
+(the same tailnet as home-vps1). MagicDNS puts even a plain `ssh home-vps1` from the Mac on
+the tailnet: observed 5 Nov 2026, it arrived on home-vps1 (`SSH_CLIENT`) from the Mac's tailnet
 address (a `100.x` one), and that is the address the key is locked to. Get it with `tailscale ip -4` on the Mac (or in the Tailscale
 menu); call it *the Mac's tailnet address* below. It doesn't change, so no DHCP reservation is needed.
 
@@ -97,7 +97,7 @@ ssh-keygen -t ed25519 -N '' -C "claude-code@mac-studio" -f ~/.ssh/pmp-claude
 cat >>~/.ssh/config <<'CFG'
 
 Host pmp-staging
-  HostName home-server.tail8bc7ae.ts.net
+  HostName home-vps1.tail8bc7ae.ts.net
   User pmp-claude
   IdentityFile ~/.ssh/pmp-claude
   IdentitiesOnly yes
@@ -107,11 +107,11 @@ cat ~/.ssh/pmp-claude.pub
 ```
 
 The key has no passphrase so Claude can use it unattended. That is safe enough because, on
-home-server, it can only run `pmp-staging`, and only from the Mac's tailnet address.
+home-vps1, it can only run `pmp-staging`, and only from the Mac's tailnet address.
 
-Then put the key on home-server. The simplest way is to copy the public key there (for example,
-`scp ~/.ssh/pmp-claude.pub home-server:/tmp/pmp-claude.pub` from the Mac), then, in an SSH session on
-home-server:
+Then put the key on home-vps1. The simplest way is to copy the public key there (for example,
+`scp ~/.ssh/pmp-claude.pub home-vps1:/tmp/pmp-claude.pub` from the Mac), then, in an SSH session on
+home-vps1:
 
 ```bash
 cd ~/picklemypaddle-infra && git pull
@@ -267,8 +267,8 @@ Any of these stops Claude, on its own or together:
 
 | Stop | How |
 | --- | --- |
-| home-server access | on home-server: `sudo ./staging/install.sh --claude-access-off` (immediate) |
-| home-server access, from the Mac | quit Tailscale on the Mac (or sign it out): `ssh pmp-staging` stops working at once, and returns when Tailscale does |
+| home-vps1 access | on home-vps1: `sudo ./staging/install.sh --claude-access-off` (immediate) |
+| home-vps1 access, from the Mac | quit Tailscale on the Mac (or sign it out): `ssh pmp-staging` stops working at once, and returns when Tailscale does |
 | GitHub | remove the machine account as collaborator (or revoke its sessions), or revoke the token |
 | Jira | Atlassian → Account settings → Connected apps → revoke the MCP app |
 | The Mac | close Claude Code; `rm ~/.ssh/pmp-claude*` |

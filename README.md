@@ -6,11 +6,11 @@ Deployment and shared CI for PickleMyPaddle. Jira epic: SCRUM-6.
 
 Planned contents (built under SCRUM-15/16/17/18):
 
-- `staging/` (SCRUM-16, built): Docker Compose for home-server (192.168.1.24) with a Caddy
+- `staging/` (SCRUM-16, built): Docker Compose for home-vps1 with a Caddy
   gateway on port 8088, and a pull-based updater (systemd timer, every 2 min) that pulls new
   `:staging` images from GHCR, health-checks them and rolls back automatically. Setup and
   day-to-day: [runbooks/staging-home-server.md](runbooks/staging-home-server.md).
-  After each deploy it runs that build's smoke tests and posts a `staging/home-server`
+  After each deploy it runs that build's smoke tests and posts a `staging/home-vps1`
   commit status to GitHub (SCRUM-17).
 - `production/` (SCRUM-19): the OVH VPS stack: Docker Compose with a Caddy gateway that gets
   HTTPS certificates by itself for `picklemypaddle.com` and `www`, serving the site (integrations

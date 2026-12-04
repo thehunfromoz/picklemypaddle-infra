@@ -144,6 +144,13 @@ grep -q "home-server" "$WORK/out" || die "expected the failure to name home-serv
 [[ "$(served)" == *"version rev-v1.0.0"* ]] || die "after rollback expected v1.0.0, got: $(served)"
 pass "6. v1.2.0 (staging address baked in) rolled back by the live-site checks"
 
+# 6b ── the same, with the new staging host
+publish v1.3.0 200 http://home-vps1:8088
+if update deploy v1.3.0 --yes; then die "a release naming home-vps1 must fail the live checks"; fi
+grep -q "home-vps1" "$WORK/out" || die "expected the failure to name home-vps1"
+[[ "$(served)" == *"version rev-v1.0.0"* ]] || die "after rollback expected v1.0.0, got: $(served)"
+pass "6b. v1.3.0 (home-vps1 address baked in) rolled back by the live-site checks"
+
 # 6b ── healthy, but no sitemap at either address
 publish v1.2.1 200 https://www.picklemypaddle.com /not-a-sitemap.xml
 if update deploy v1.2.1 --yes; then die "a release without a sitemap must fail the live checks"; fi
