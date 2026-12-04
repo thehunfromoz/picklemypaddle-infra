@@ -30,6 +30,7 @@ die() { printf '  \033[31m✗\033[0m %s\n' "$*" >&2; [[ -f "$WORK/out" ]] && sed
 
 mkdir -p "$WORK/bin" "$WORK/stack"
 export FAKE_DIR="$WORK" PATH="$WORK/bin:$PATH" PMP_TEST=1 STACK_DIR="$WORK/stack" VERIFY_TRIES=2 VERIFY_WAIT=0
+export STAGING_LAN_HOST=home-server   # the LAN name is the host's own; tests pin it
 
 # ── stand-ins ──────────────────────────────────────────────────────────────────
 cat >"$WORK/bin/tailscale" <<'PY'
@@ -238,3 +239,16 @@ grep -q "admin listener isn't answering" "$WORK/out" || die "13. unclear message
 other_app_untouched || die "13. the :443 app changed"
 ! grep -q '"8443"' "$WORK/serve.json" || die "13. served staging before checking the admin listener"
 pass "13. refuses before changing anything when the admin listener isn't up"
+
+# 14 ── another host (SCRUM-108: staging moves to home-vps1): its own name is the LAN origin, not home-server's
+reset "$OTHER_APP"
+STAGING_LAN_HOST=home-vps1 run --tailscale || die "14. --tailscale failed on another host"
+[[ "$(env_val STAGING_SITE_ORIGINS)" == "http://home-vps1:8088,$TS_URL" ]] || die "14. origins: $(env_val STAGING_SITE_ORIGINS)"
+STAGING_LAN_HOST=home-vps1 run --tailscale-off || die "14. --tailscale-off failed on another host"
+[[ "$(env_val STAGING_PUBLIC_URL)" == "http://home-vps1:8088" ]] || die "14. public URL restored as $(env_val STAGING_PUBLIC_URL)"
+pass "14. on another host the LAN origin and the restored status link carry that host's own name"
+# without the override it is the machine's own hostname
+reset "$OTHER_APP"
+(unset STAGING_LAN_HOST; run --tailscale) || die "14b. --tailscale failed without STAGING_LAN_HOST"
+[[ "$(env_val STAGING_SITE_ORIGINS)" == "http://$(hostname -s):8088,$TS_URL" ]] || die "14b. origins: $(env_val STAGING_SITE_ORIGINS)"
+pass "14b. without STAGING_LAN_HOST it uses the machine's own hostname"
