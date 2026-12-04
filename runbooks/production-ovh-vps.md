@@ -8,7 +8,7 @@ serve other websites on this server (see "Adding another website").
 ## How it works
 
 ```
-GitHub (merge to main) ─► CI ─► GHCR :staging ─► home-server: tests and your sign-off
+GitHub (merge to main) ─► CI ─► GHCR :staging ─► home-vps1: tests and your sign-off
                                      │
       you publish a release vX.Y.Z on GitHub ─► CI re-tags that image :vX.Y.Z (no rebuild)
                                      │
@@ -85,13 +85,13 @@ The first `vX.Y.Z` that goes to production is the launch. Check these first:
       items: the terms page (return postage service, lost/damaged remedy), the About photo and the
       ABN in the site data. Nothing blocks a release automatically yet: the check isn't wired into CI.
 - [ ] **The site image doesn't point at staging.** A release only re-tags the image CI built on
-      `main`, and that image used to be built with `SITE_URL=http://home-server:8088`, so the
-      canonical links, the sitemap and `robots.txt` would name `home-server`. The site repo's PR #31
+      `main`, and that image used to be built with `SITE_URL=http://home-vps1:8088`, so the
+      canonical links, the sitemap and `robots.txt` would name `home-vps1`. The site repo's PR #31
       builds it with the production address instead. **Cut the first release from a commit that
       includes that change**; `update.sh` refuses (and rolls back) a release that still names
-      `home-server` (the "staging address" check).
+      `home-vps1` (the "staging address" check).
 - [ ] **Signed off on staging:** the commit you release is the one staging runs
-      (`http://home-server:8088/version.txt`), with a green `staging/home-server` tick.
+      (`http://home-vps1:8088/version.txt`), with a green `staging/home-vps1` tick.
 - [ ] Privacy policy shows the right contact email and the OVH Sydney location.
 - [ ] **Privacy policy matches what runs.** It says the site uses Umami on our own server, and Umami
       isn't deployed anywhere yet: deploy it, or reword the policy.
@@ -113,7 +113,7 @@ The first `vX.Y.Z` that goes to production is the launch. Check these first:
 3. **What it checks** after starting the new release, through the real gateway and certificate:
    it becomes healthy; `/version.txt` is that release's commit; the home page has HSTS and a
    Content-Security-Policy and does **not** say noindex; no page, `robots.txt` or sitemap (`/sitemap.xml`; `/sitemap-index.xml` for releases before SCRUM-36) mentions
-   `home-server`; `robots.txt` doesn't block the site; `/env.css` doesn't reveal the staging-only
+   `home-vps1`; `robots.txt` doesn't block the site; `/env.css` doesn't reveal the staging-only
    elements.
 4. **If a check fails**, the previous release is put back automatically (on the very first
    deploy the site is stopped and visitors get the 503 page), the reason is printed and logged in
@@ -356,7 +356,7 @@ so only use it once those are served over HTTPS too.
 | `install.sh` waits, then "no valid certificate for …" | The `A` record for that name doesn't point at this server, or Cloudflare has it proxied (it must say **DNS only**), or port 80/443 is blocked (ufw, an OVH firewall). Fix it and re-run. The reason is in `sudo docker compose -p pmp-production logs --tail 50 gateway`. Let's Encrypt allows only a few failed attempts per hour: wait before retrying a lot. |
 | Browser shows "temporarily unavailable" | The site isn't running (not deployed yet, a failed first deploy, or restarting). `update.sh status`; deploy a release or roll back. |
 | `deploy` says "cannot pull" | The release doesn't exist (typo, or the `Release` workflow failed or is still running), or the GHCR package `picklemypaddle-site` isn't public. |
-| `deploy` fails with "the staging address (home-server)" | The image was built with the staging `SITE_URL`. See the launch checklist above. |
+| `deploy` fails with "the staging address (home-vps1)" | The image was built with the staging `SITE_URL`. See the launch checklist above. |
 | `deploy` fails with "noindex" or "Disallow: /" | A staging setting reached production: the gateway on this server must be the production one (`install.sh`), and the image must be a release. |
 | Disk filling up | `sudo docker image prune` removes images nothing uses (older releases are pulled again if a rollback needs them). Container logs are already capped. |
 

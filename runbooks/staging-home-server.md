@@ -1,9 +1,14 @@
-# Staging on home-server: setup and day-to-day
+# Staging: setup and day-to-day (written for home-server)
 
-Jira: SCRUM-16. Staging lives at **http://home-server:8088** on the LAN and, for club demos,
-at **https://home-server.tail8bc7ae.ts.net:8443** on your tailnet (SCRUM-38, see
+> **Staging now runs on home-vps1**, a VM on the Mac Studio (4 Dec 2026, SCRUM-108): build it with
+> [staging-home-vps1.md](staging-home-vps1.md). This runbook still describes how the stack works,
+> and its older "home-server" steps (the install, the tailnet name in ACLs, `ssh home-server`) are
+> history: on the VM, read home-vps1.
+
+Jira: SCRUM-16. Staging lives at **http://home-vps1:8088** on the LAN and, for club demos,
+at **https://home-vps1.tail8bc7ae.ts.net:8443** on your tailnet (SCRUM-38, see
 [Club demos over Tailscale](#club-demos-over-tailscale-scrum-38)). The blog editor is only on
-the tailnet, at **https://home-server.tail8bc7ae.ts.net:8444/keystatic** (SCRUM-34, see
+the tailnet, at **https://home-vps1.tail8bc7ae.ts.net:8444/keystatic** (SCRUM-34, see
 [Blog editor over Tailscale](#blog-editor-over-tailscale-scrum-34)).
 
 ## How it works
@@ -35,7 +40,7 @@ home-server ── pmp-staging-backup.timer (02:30) ─► backup.sh ─► /var
 - **Smoke tests.** Once the health check passes, the updater runs the Playwright tests built
   from the same commit (`picklemypaddle-site-smoke:<commit>`) against staging through the
   gateway. If they fail, staging rolls back exactly as for a failed health check.
-- **Results on GitHub.** Each deploy posts a `staging/home-server` status on its commit:
+- **Results on GitHub.** Each deploy posts a `staging/home-vps1` status on its commit:
   pending → ✓ passed, or ✗ with the reason and the version it rolled back to. GitHub never
   connects in: home-server sends the result out with a token that can only write commit
   statuses.
@@ -174,7 +179,7 @@ those permissions. Nothing else on home-server, and nothing in any repo, holds t
 ping -c1 home-server
 ```
 
-- **If it answers**, open http://home-server:8088. The answer may come from router DNS, Bonjour,
+- **If it answers**, open http://home-vps1:8088. The answer may come from router DNS, Bonjour,
   or Tailscale MagicDNS (a `100.x` address). Staging listens on all of these.
 - **If it doesn't answer**, add a hosts entry on the Mac:
   ```bash
@@ -184,7 +189,7 @@ ping -c1 home-server
 ## Club demos over Tailscale (SCRUM-38)
 
 Open staging on your phone, iPad or laptop from anywhere, including over mobile data at a
-club, at **https://home-server.tail8bc7ae.ts.net:8443**. Only devices signed in to your
+club, at **https://home-vps1.tail8bc7ae.ts.net:8443**. Only devices signed in to your
 tailnet can reach it. Nothing is exposed to the public internet (no Funnel).
 
 What makes it safe to show:
@@ -224,7 +229,7 @@ The setting survives reboots. Running it again changes nothing. The port is
 3. In the Tailscale admin console → **Machines**, approve the device if asked. To stop it
    needing a fresh login every few months, open the device's **⋯** menu → **Disable key
    expiry**.
-4. Switch Tailscale on and open https://home-server.tail8bc7ae.ts.net:8443 in Safari.
+4. Switch Tailscale on and open https://home-vps1.tail8bc7ae.ts.net:8443 in Safari.
    Share → **Add to Home Screen** gives you a one-tap icon for demos.
 
 Only add your own devices. A club's laptop or phone should look over your shoulder, not
@@ -235,7 +240,7 @@ join your tailnet.
 - [ ] Phone: Tailscale **on**, **Wi-Fi off**, open the home-screen icon. The Preview ribbon
       shows.
 - [ ] It's the version you want to show: the latest site commit on GitHub has a green
-      `staging/home-server` ✓ (or compare `/version.txt` with the commit).
+      `staging/home-vps1` ✓ (or compare `/version.txt` with the commit).
 - [ ] Skim each page for `[To confirm: …]` placeholders you'd rather not show, and the
       order form for the test-order notice.
 - [ ] home-server is on and online: the Tailscale app lists it as connected.
@@ -249,7 +254,7 @@ sudo ./staging/install.sh --tailscale-off
 
 This removes only staging's ports from Tailscale Serve: 8443 and the blog editor's 8444
 (SCRUM-34), so the editor is then unreachable. The app on 443 and the LAN address
-http://home-server:8088 keep working, and the GitHub links go back to the LAN address.
+http://home-vps1:8088 keep working, and the GitHub links go back to the LAN address.
 To shut out a single lost device instead, remove it in the admin console → **Machines**.
 
 ### If something's wrong
@@ -261,14 +266,14 @@ To shut out a single lost device instead, remove it in the admin console → **M
 | No Preview ribbon | The gateway change isn't applied: `sudo ./staging/install.sh`. |
 | `--tailscale` says the integrations image predates SCRUM-38 | Pages work; `/api` from the tailnet address starts working after integrations updates (merge its SCRUM-38 PR). |
 
-Good to know: certificates are public records, so the name `home-server.tail8bc7ae.ts.net`
+Good to know: certificates are public records, so the name `home-vps1.tail8bc7ae.ts.net`
 is visible in certificate-transparency logs (it already was, because of the app on 443).
 The name only resolves to a tailnet address that nobody outside your tailnet can connect to.
 
 ## Blog editor over Tailscale (SCRUM-34)
 
 Write and edit blog posts in a browser on any of your tailnet devices, phone included, at
-**https://home-server.tail8bc7ae.ts.net:8444/keystatic**. It is Keystatic, signed in with
+**https://home-vps1.tail8bc7ae.ts.net:8444/keystatic**. It is Keystatic, signed in with
 GitHub: posts are saved straight into `picklemypaddle-site` on a `blog/…` branch, and you
 publish by merging the pull request, so CI and branch protection apply as for any change.
 
@@ -276,7 +281,7 @@ How it's kept private:
 
 - **Tailscale only.** The gateway serves the editor on a second listener that is published on
   `127.0.0.1:8101` only, and Tailscale Serve forwards `:8444` there. The LAN address
-  (`http://home-server:8088/keystatic`) answers 404, and nothing else on the network can
+  (`http://home-vps1:8088/keystatic`) answers 404, and nothing else on the network can
   reach port 8101.
 - **Staging only.** The editor is its own image, `picklemypaddle-site-editor`, built from the
   site repo's `Dockerfile.editor`. The public site image never contains it (site CI fails if
@@ -297,7 +302,7 @@ your profile picture → **Settings** → **Developer settings** (bottom of the 
 | --- | --- |
 | GitHub App name | `PickleMyPaddle Blog Editor` (its URL name becomes `picklemypaddle-blog-editor`; if GitHub says the name is taken, pick another and tell Claude the URL name, since the editor image shows it in one link) |
 | Homepage URL | `https://github.com/thehunfromoz/picklemypaddle-site` |
-| Callback URL | `https://home-server.tail8bc7ae.ts.net:8444/api/keystatic/github/oauth/callback` |
+| Callback URL | `https://home-vps1.tail8bc7ae.ts.net:8444/api/keystatic/github/oauth/callback` |
 | Expire user authorization tokens | ticked (the default) |
 | Request user authorization (OAuth) during installation | not ticked |
 | Webhook → Active | **not** ticked (the editor doesn't use webhooks) |
@@ -333,7 +338,7 @@ GitHub App's callback URL and the editor image's `EDITOR_PORT` must change with 
 
 ### Write and publish a post (phone or laptop)
 
-1. Tailscale **on**. Open **https://home-server.tail8bc7ae.ts.net:8444/keystatic** (Share →
+1. Tailscale **on**. Open **https://home-vps1.tail8bc7ae.ts.net:8444/keystatic** (Share →
    **Add to Home Screen** for a one-tap icon). **Sign in with GitHub**; the first time, GitHub
    asks you to authorise *PickleMyPaddle Blog Editor*.
 2. `main` is protected, so first make a branch: tap the branch name at the top → **New
@@ -346,8 +351,8 @@ GitHub App's callback URL and the editor image's `EDITOR_PORT` must change with 
 4. When it's ready: branch menu → **Create pull request**. GitHub opens; tap **Create pull
    request**. CI checks the post (schema, links, accessibility, the built pages).
 5. When the checks are green, **Merge** (GitHub app or web). Within about 10 minutes
-   home-server deploys it: the post is at `https://home-server.tail8bc7ae.ts.net:8443/blog/<web-address>`
-   and the merge commit gets a green `staging/home-server` ✓. It reaches the live site with the
+   home-server deploys it: the post is at `https://home-vps1.tail8bc7ae.ts.net:8443/blog/<web-address>`
+   and the merge commit gets a green `staging/home-vps1` ✓. It reaches the live site with the
    next release.
 6. On the merged PR, **Delete branch** (Claude can't delete branches).
 
@@ -363,19 +368,19 @@ then pull request and merge as above.
 | Sign-in loops back to the start, or "missing client ID" | Re-run `sudo ./staging/install.sh --set-editor-app`. |
 | Saving fails with a permissions or "protected branch" error | You're on `main`: make a branch first (step 2). If it's on a `blog/…` branch, check the App is installed on `picklemypaddle-site` with Contents: Read and write. |
 | The PR's checks fail on the post | Open the failing check's annotation. The usual causes: a summary outside 70 to 160 characters, a top-level (Heading 1) heading in the body (the title is the page's only one, so start at Heading 2), or a cover image without a description. The editor now refuses the first two while you write (site PR #43), but a post started before that, or edited by hand, can still have them. Fix it in the editor on the same branch; the PR updates. |
-| The editor shows an old version | It updates with the site; `sudo docker compose -p pmp-staging ps editor` shows its state. A failed editor image is rolled back like the site and reported as `staging/home-server/editor` on its commit. |
+| The editor shows an old version | It updates with the site; `sudo docker compose -p pmp-staging ps editor` shows its state. A failed editor image is rolled back like the site and reported as `staging/home-vps1/editor` on its commit. |
 
 ## Order admin over Tailscale (SCRUM-71/72)
 
 Work orders from any of your tailnet devices, phone included, at
-**https://home-server.tail8bc7ae.ts.net:8445/admin**: review photos, move orders through their
+**https://home-vps1.tail8bc7ae.ts.net:8445/admin**: review photos, move orders through their
 statuses (the customer's emails go out automatically), add notes, retry a failed email or HubSpot
 sync. On staging an Accepted order also has **Mark paid (test)**, standing in for Stripe.
 
 How it's kept private (the same shape as the editor):
 
 - **Tailscale only.** integrations serves the admin on its own port (8081), which the LAN
-  gateway never routes: `http://home-server:8088/admin` is 404. The gateway's admin listener is
+  gateway never routes: `http://home-vps1:8088/admin` is 404. The gateway's admin listener is
   published on `127.0.0.1:8100` only, and Tailscale Serve forwards `:8445` there. The tailnet
   policy lets only your own devices reach home-server.
 - **Your Tailscale login decides who gets in.** Tailscale Serve strips any `Tailscale-User-*`
@@ -557,7 +562,7 @@ journalctl _COMM=sudo --since today | grep pmp-claude
 ```
 
 **It comes in over the tailnet, not the LAN.** On the Mac, `~/.ssh/config` has `Host pmp-staging` with
-`HostName home-server.tail8bc7ae.ts.net`, and the key is locked to the Mac's **tailnet address**
+`HostName home-vps1.tail8bc7ae.ts.net`, and the key is locked to the Mac's **tailnet address**
 (`tailscale ip -4` on the Mac). That address doesn't change, so no DHCP reservation is needed. MagicDNS
 puts even a plain `ssh home-server` from the Mac on the tailnet (observed 5 Nov 2026: `SSH_CLIENT` on
 home-server showed the Mac's tailnet address), so that is the right address to give (the installer may suggest it, but `sudo` often hides the session's address, so
@@ -600,7 +605,7 @@ them in the batch summary for your approval.
 | See the last smoke-test run | `sudo cat /var/lib/pmp-staging/site.smoke.log` |
 | See results on GitHub | the ✓/✗ next to each commit on the `picklemypaddle-site` commits page |
 | See integrations/database logs | `sudo docker compose -p pmp-staging logs --tail 50 integrations postgres` |
-| Check the order database | `curl -s http://home-server:8088/api/status` (`"database":{"reachable":true,…}`) |
+| Check the order database | `curl -s http://home-vps1:8088/api/status` (`"database":{"reachable":true,…}`) |
 | Count the test orders | `sudo docker compose -p pmp-staging exec -T postgres psql -U pmp -d pmp -c 'select status, count(*) from orders group by 1'` |
 | Check the nightly backup | `systemctl list-timers pmp-staging-backup.timer` and `sudo ls -lh /var/backups/picklemypaddle/staging` |
 
@@ -676,10 +681,10 @@ sudo rm -r /opt/picklemypaddle/staging /var/lib/pmp-staging
 ## Acceptance checks (SCRUM-64, SCRUM-68)
 
 Once the infra PR is merged and installed (`git pull && sudo ./staging/install.sh`), then the
-integrations and site PRs are merged and show a green `staging/home-server` tick:
+integrations and site PRs are merged and show a green `staging/home-vps1` tick:
 
 1. `sudo ./staging/install.sh` ends with "integrations reaches the order database (migration 1)".
-2. `curl -s http://home-server:8088/api/status` shows `"database":{"reachable":true,"migration":1,"latest":1}`.
+2. `curl -s http://home-vps1:8088/api/status` shows `"database":{"reachable":true,"migration":1,"latest":1}`.
 3. `sudo /opt/picklemypaddle/staging/backup.sh` writes a dump and a photo archive; then do the
    **restore drill** above ("Restore by hand", scratch database) and paste the output on SCRUM-64.
 4. From your phone over Tailscale, place a test order with a camera photo: you get a
@@ -714,9 +719,9 @@ integrations and site PRs are merged and show a green `staging/home-server` tick
    `--set-editor-app` ends with "sends sign-in to GitHub with this app"; `tailscale serve
    status` shows `:8443` and `:8444`, no Funnel, the 443 app unchanged.
 4. **From the phone, over Tailscale:** write a test post, open a PR from the editor, merge it,
-   and see it on staging with a green `staging/home-server` ✓.
+   and see it on staging with a green `staging/home-vps1` ✓.
 5. **Private:** with Tailscale off, `…:8444` doesn't connect; on the LAN,
-   `http://home-server:8088/keystatic` is 404.
+   `http://home-vps1:8088/keystatic` is 404.
 
 ## Acceptance checks (SCRUM-38)
 
@@ -733,11 +738,11 @@ integrations and site PRs are merged and show a green `staging/home-server` tick
    on each), go to the order form and see the test-order notice.
 4. **Private:** on a device not on the tailnet (or the phone with Tailscale switched off), the
    address doesn't resolve or doesn't connect.
-5. The `staging/home-server` ✓ on GitHub links to the tailnet address.
+5. The `staging/home-vps1` ✓ on GitHub links to the tailnet address.
 
 ## Acceptance checks (SCRUM-17)
 
-1. Merge a site change. The commit first shows `staging/home-server` pending, then ✓ within
+1. Merge a site change. The commit first shows `staging/home-vps1` pending, then ✓ within
    about 5 minutes.
 2. A failing smoke test or health check shows ✗ ("Smoke tests failed; staging rolled back to
    …") and staging keeps serving the previous version. Both are covered by the infra CI job
@@ -747,9 +752,9 @@ integrations and site PRs are merged and show a green `staging/home-server` tick
 
 1. Port check: `sudo ./staging/install.sh --check` shows "port 8088 is free".
 2. Merge a visible change to the site, then within 5 minutes it appears on
-   http://home-server:8088. Confirm with `journalctl -u pmp-staging-update.service` ("is healthy
+   http://home-vps1:8088. Confirm with `journalctl -u pmp-staging-update.service` ("is healthy
    and live").
 3. Broken image is rolled back: covered by the infra CI job "Updater deploys, rolls back and
    recovers", which publishes a deliberately broken image and checks staging stays on the
    previous version.
-4. Mac loads http://home-server:8088.
+4. Mac loads http://home-vps1:8088.

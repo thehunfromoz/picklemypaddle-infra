@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install or update the PickleMyPaddle staging stack on home-server (SCRUM-16).
+# Install or update the PickleMyPaddle staging stack on home-vps1 (SCRUM-16).
 #
 #   sudo ./staging/install.sh              install, or apply changes from this checkout
 #   sudo ./staging/install.sh --check      only run the pre-flight checks
@@ -216,7 +216,7 @@ if $SET_STRIPE_KEY; then
       200) ok "${check#*:}: allowed" ;;
       401) fail "Stripe doesn't recognise the key (401): copy it again" ;;
       403) fail "the key can't read ${check#*:} (403): give it ${check#*:} access (see above) and try again" ;;
-      *) fail "couldn't check the key with Stripe (HTTP $code); is home-server online?" ;;
+      *) fail "couldn't check the key with Stripe (HTTP $code); is home-vps1 online?" ;;
     esac
   done
   if [[ "$(stripe_get "$keyfile" "/v1/customers?limit=1")" == 200 ]]; then
@@ -546,4 +546,4 @@ case "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$ADMIN_PORT/adm
   *) fail "the order admin isn't answering on 127.0.0.1:$ADMIN_PORT; check: sudo docker compose -p pmp-staging logs gateway integrations" ;;
 esac
 
-info "Done. Open http://home-server:$PORT from your Mac (runbook: runbooks/staging-home-server.md)."
+info "Done. Open http://home-vps1:$PORT from your Mac (runbook: runbooks/staging-home-server.md)."

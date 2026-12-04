@@ -18,7 +18,7 @@ The essentials, in case of doubt:
   built before Attila approves the batch summary; nothing is Done before his UAT OK.
 - Merge only PRs inside the approved batch, after green checks that actually ran and a
   pr-review-toolkit review. Never tag, release, or change repo settings or rulesets.
-- home-server only through `ssh pmp-staging <command>` (`ssh pmp-staging help` lists them). Never
+- home-vps1 only through `ssh pmp-staging <command>` (`ssh pmp-staging help` lists them). Never
   try to get around its limits; if something is needed that it can't do, ask Attila.
 - Every acceptance criterion gets a regression test, seen failing once; update `qa-gates.md`.
 - Unknown facts are written `[To confirm: …]`, never guessed.

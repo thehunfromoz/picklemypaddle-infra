@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # PickleMyPaddle staging updater (SCRUM-16).
 #
-# Run every 2 minutes by the pmp-staging-update.timer on home-server. For each
+# Run every 2 minutes by the pmp-staging-update.timer on home-vps1. For each
 # component it:
 #   1. pulls the component's :staging image from the registry (GHCR);
 #   2. does nothing if that is the image already running;
@@ -11,13 +11,13 @@
 #   5. runs that build's own smoke-test image against staging (SCRUM-17);
 #   6. if the health check or smoke tests fail, records the image as known-bad
 #      and puts the previous image back;
-#   7. posts the outcome to the image's commit on GitHub as a "staging/home-server"
+#   7. posts the outcome to the image's commit on GitHub as a "staging/home-vps1"
 #      commit status (if a status token is installed).
 # Before any of that it starts the services the others depend on (postgres, SCRUM-64) and skips
 # the round if they aren't healthy, so a new image is never rolled back for a database problem.
 #
 # SCRUM-88: the smoke-test image is pulled BEFORE the component is switched to the new image (it
-# is large; on home-server's connection the pull once took ~8 minutes with the new site already
+# is large; on the old home-server's connection the pull once took ~8 minutes with the new site already
 # live and untested), and each step's duration is logged. If the run is stopped part-way (systemd's
 # time limit, a reboot, Ctrl-C), the component is put back on the image it was running, the
 # commit gets an "error" status saying so, and the next run tries the new image again.
@@ -41,10 +41,10 @@ SMOKE_TIMEOUT="${SMOKE_TIMEOUT:-600}"
 _bind="${STAGING_BIND:-0.0.0.0}"
 [[ "$_bind" == "0.0.0.0" ]] && _bind="127.0.0.1"
 SMOKE_BASE_URL="${SMOKE_BASE_URL:-http://$_bind:${STAGING_PORT:-8088}}"
-STAGING_PUBLIC_URL="${STAGING_PUBLIC_URL:-http://home-server:${STAGING_PORT:-8088}}"
+STAGING_PUBLIC_URL="${STAGING_PUBLIC_URL:-http://home-vps1:${STAGING_PORT:-8088}}"
 GITHUB_API="${GITHUB_API:-https://api.github.com}"
 GITHUB_STATUS_TOKEN_FILE="${GITHUB_STATUS_TOKEN_FILE:-/etc/picklemypaddle/github-status.token}"
-STATUS_CONTEXT="${STATUS_CONTEXT:-staging/home-server}"
+STATUS_CONTEXT="${STATUS_CONTEXT:-staging/home-vps1}"
 
 compose() {
   docker compose --project-directory "$STACK_DIR" -f "$STACK_DIR/compose.staging.yml" "$@"
@@ -227,7 +227,7 @@ update_service() {
   # SCRUM-88: the (large) smoke-test image first, while the running version keeps serving.
   pull_smoke "$svc" "$new_id" "$repo"
   log "$svc: deploying $(short "$new_id") (was $(short "${running_id:-none}"))"
-  report "$new_id" pending "Deploying to home-server staging"
+  report "$new_id" pending "Deploying to home-vps1 staging"
   # From here until the outcome is reported, an interrupted run puts the old image back.
   INFLIGHT_SVC="$svc" INFLIGHT_NEW="$new_id" INFLIGHT_RUNNING="$running_id" INFLIGHT_IMAGE="$image" INFLIGHT_CONTEXT="$SERVICE_CONTEXT"
   compose up -d --no-deps --pull never "$svc" >/dev/null 2>&1 || true
@@ -253,7 +253,7 @@ update_service() {
     printf '%s %s %s\n' "$(date -u +%FT%TZ)" "$new_id" "$(rev_of "$new_id")" >>"$STATE_DIR/$svc.deployed"
     if [[ $smoke_rc -eq 2 ]]; then
       log "$svc: $(short "$new_id") is healthy and live, but smoke tests could not run"
-      report "$new_id" error "Live on staging, but smoke tests could not run (see journal on home-server)"
+      report "$new_id" error "Live on staging, but smoke tests could not run (see journal on home-vps1)"
     else
       log "$svc: $(short "$new_id") is healthy and live"
       report "$new_id" success "Live on staging: health check and smoke tests passed"

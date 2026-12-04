@@ -20,18 +20,18 @@ Rules for this file:
 | Production site | `https://www.picklemypaddle.com` | No release deployed yet |
 | DNS, email routing | Cloudflare (Free plan) | Live |
 | Retention and erasure | The integrations service, daily (SCRUM-75); Gmail and Resend by [runbook](../runbooks/deletion.md) | Built 30 Oct 2026 |
-| Order emails | Resend (Tokyo region) | Domain verified; staging key and allow-list on home-server (SCRUM-69); no production key yet |
-| Staging | `home-server` on the home LAN | Live ([runbook](../runbooks/staging-home-server.md)) |
-| Staging (next) | `home-vps1`: a UTM Ubuntu 26.04 arm64 VM on the Mac Studio, 2 vCPU / 4 GB / 40 GB like the VPS, tailnet name `home-vps1`; replaces home-server (SCRUM-107, SCRUM-108) | Being set up ([runbook](../runbooks/staging-home-vps1.md)) |
+| Order emails | Resend (Tokyo region) | Domain verified; staging key and allow-list on home-vps1 (SCRUM-69); no production key yet |
+| Staging | `home-vps1`: a UTM Ubuntu 26.04 arm64 VM on the Mac Studio (bridged LAN plus Tailscale), 2 vCPU / 4 GB / 40 GB like the VPS; hosts PickleMyPaddle and the consulting showcase site | Live since 4 Dec 2026 (SCRUM-108; [runbook](../runbooks/staging-home-vps1.md), the stack itself is in the [home-server runbook](../runbooks/staging-home-server.md)) |
+| Staging, previous | `home-server`, a 2011 MacBook Pro on the home LAN | Retired 4 Dec 2026; its stack is stopped, not deleted (SCRUM-110) |
 | Blog editor (Keystatic) | Staging only, on the tailnet at `:8444/keystatic` | Added by SCRUM-34 ([runbook](../runbooks/staging-home-server.md#blog-editor-over-tailscale-scrum-34)) |
 | Code, CI, images | GitHub `thehunfromoz/*`, GHCR | Live |
 | Tickets | Jira `thehunfromoz.atlassian.net`, project SCRUM | Live |
 | Order database | Postgres 18 per stack, reachable only by integrations | Staging: live with SCRUM-64. Production: defined, off until orders are switched on |
 | Order backups | `/var/backups/picklemypaddle/<stack>` on each host, nightly, kept 30 days | Staging: timer installed by `install.sh`. Production: set up when orders open. Off-site copy: SCRUM-44 |
 | CRM and payments | HubSpot (test portal), Stripe (test mode) | HubSpot mirror live on staging (SCRUM-74); Stripe Checkout built (SCRUM-82): staging uses a test-mode restricted key and the events poller (no webhook); production's live key and webhook are made when orders are switched on |
-| Tailnet | Tailscale, tailnet `tail8bc7ae.ts.net`: home-server, the VPS (`pmp-prod`, tagged) and Attila's devices | Live; VPS joined 28 Oct 2026 (SCRUM-71) |
-| Claude Code | On the Mac Studio, project folder `~/Projects/picklemypaddle`; model `opusplan`, permissions in the workspace `settings.json` (infra `workspace/`); reaches home-server as `pmp-claude` through `pmp-staging` only, **over the tailnet** (works only while Tailscale is up on the Mac; [runbook](../runbooks/claude-code-mac.md)) | Added by SCRUM-92 (4 Nov 2026); access on since 5 Nov 2026 |
-| Order admin | Tailnet only: staging `https://home-server.tail8bc7ae.ts.net:8445/admin`, production `https://pmp-prod.tail8bc7ae.ts.net/admin` | Added by SCRUM-71/72; production answers 503 until orders are on |
+| Tailnet | Tailscale, tailnet `tail8bc7ae.ts.net`: home-vps1, the VPS (`pmp-prod`, tagged) and Attila's devices | Live; VPS joined 28 Oct 2026 (SCRUM-71) |
+| Claude Code | On the Mac Studio, project folder `~/Projects/picklemypaddle`; model `opusplan`, permissions in the workspace `settings.json` (infra `workspace/`); reaches home-vps1 as `pmp-claude` through `pmp-staging` only, **over the tailnet** (works only while Tailscale is up on the Mac; [runbook](../runbooks/claude-code-mac.md)) | Added by SCRUM-92 (4 Nov 2026); access on since 5 Nov 2026 |
+| Order admin | Tailnet only: staging `https://home-vps1.tail8bc7ae.ts.net:8445/admin`, production `https://pmp-prod.tail8bc7ae.ts.net/admin` | Added by SCRUM-71/72; production answers 503 until orders are on |
 
 ## OVH
 
@@ -75,7 +75,7 @@ Done by hand (SCRUM-19 status of 15 Oct); the rebuild run-sheet (later slice) wi
 - Docker commands use `sudo`; `ubuntu` is **not** in the `docker` group (checked 20 Oct, as PR #15
   recommends), because that group is root-equivalent.
 
-## Ports on home-server (decided 29 Oct 2026)
+## Ports on the staging host (decided 29 Oct 2026)
 
 Host ports below 8100 are for Attila's own apps; ours start at 8100, in blocks of ten per app, so
 the two never collide (the order admin first took 8090, which wanderer already had). Tailscale
@@ -99,7 +99,7 @@ The VPS uses the same loopback port for its admin listener (127.0.0.1:8100) for 
 
 - **Tailnet:** `tail8bc7ae.ts.net`, MagicDNS and HTTPS certificates on. The login is Attila's;
   the policy is edited in the Tailscale admin console (Access controls).
-- **home-server:** an owner device (not tagged). Tailscale Serve answers on `:8443` (staging),
+- **home-vps1:** an owner device (not tagged). Tailscale Serve answers on `:8443` (staging),
   `:8444` (blog editor) and `:8445` (order admin), set up by `staging/install.sh --tailscale`;
   `:443` belongs to another app and is never touched. Never Funnel.
 - **The VPS:** device `pmp-prod`, tag `tag:pmp-prod`, joined 28 Oct 2026 with
@@ -112,8 +112,8 @@ The VPS uses the same loopback port for its admin listener (127.0.0.1:8100) for 
   `autogroup:admin`. Attila's devices reach each other on all ports and `tag:pmp-prod` on TCP 443
   only; nothing has `tag:pmp-prod` as its source, so the VPS can't open connections into the
   tailnet. The `funnel` node attribute is removed. The policy's `tests` block checks: owner
-  allowed to home-server 22/443/8443/8444 and pmp-prod 443; owner denied pmp-prod 22/80/5432;
-  `tag:pmp-prod` denied to home-server. **When the admin's port 8445 on home-server is added to
+  allowed to home-vps1 22/443/8443/8444 and pmp-prod 443; owner denied pmp-prod 22/80/5432;
+  `tag:pmp-prod` denied to home-vps1. **When the admin's port 8445 on home-vps1 is added to
   the tests, add it as an owner-allowed port.**
 - **ufw on the VPS is unchanged**: nothing is opened for Tailscale.
 
@@ -150,7 +150,7 @@ The VPS uses the same loopback port for its admin listener (127.0.0.1:8100) for 
   `sales@`, `info@` or `attila@` (Gmail "Send mail as" through Resend SMTP) is SCRUM-78, before
   launch.
 - **API keys (SCRUM-69):** one per environment, "Sending access" on `picklemypaddle.com` only, kept
-  only in that host's root-only integrations secrets file. Staging's is named `staging home-server`.
+  only in that host's root-only integrations secrets file. Staging's is named `staging home-server` (the name was kept when the key moved to home-vps1).
   Production's is made when orders are switched on. A key is shown once at creation; to replace one,
   create a new key, update the file, re-run `install.sh`, then delete the old key in Resend.
 - **Retention at Resend:** sent emails (content, metadata, delivery events) are kept **30 days** on
@@ -171,13 +171,13 @@ deployed by hand with `update.sh`, which checks the live site and rolls back on 
 PR #15 (SCRUM-19); setup, release, rollback, adding another website and day-to-day steps are in
 [runbooks/production-ovh-vps.md](../runbooks/production-ovh-vps.md). Attila plans a consulting
 and showcase site, and possibly a third, on the same VPS. AdventureLog and its companion mobile app
-stay on home-server (reached over Tailscale); a mobile-app backend with user accounts would get its
+are offline until a second VM is built for them next year (reached over Tailscale); a mobile-app backend with user accounts would get its
 own server. No release is deployed yet.
 
 ## Staging
 
-`home-server` on the home LAN (Ubuntu): Compose stack with a Caddy gateway, a pull-based updater
-that deploys new `:staging` images, runs the smoke tests and posts a `staging/home-server` commit
+`home-vps1` (a UTM VM on the Mac Studio, Ubuntu): Compose stack with a Caddy gateway, a pull-based updater
+that deploys new `:staging` images, runs the smoke tests and posts a `staging/home-vps1` commit
 status to GitHub. Also reachable on the tailnet over HTTPS for demos. Everything is in
 [runbooks/staging-home-server.md](../runbooks/staging-home-server.md).
 
@@ -229,7 +229,7 @@ sit in the `orders` profile, and the gateway answers `/api/*` with 503 while `PM
   "staging test" prerelease from 8 Oct.
 - **Multi-platform images (SCRUM-107):** the shared `image.yml` can publish linux/amd64 + linux/arm64
   from one tag (input `platforms`, default amd64 only), so the amd64 VPS and an arm64 staging host
-  (the VM planned on the Mac Studio, to replace home-server) pull the same `:staging` or release tag.
+  (the staging VM, which replaced home-server) pull the same `:staging` or release tag.
   A repo opts in with `platforms`, plus `extra-image-builds` for its extra images. The amd64 image
   is still the one tested and scanned. See `docs/working-with-claude.md`, "CI and releases".
 - **Shared workflows** live in this repo (`.github/workflows/`) and the other repos call them
@@ -246,9 +246,9 @@ sit in the `orders` profile, and the gateway answers `/api/*` with 503 while `PM
   contacts, companies and deals read/write plus their schema scopes (new HubSpot accounts have no
   legacy private apps).
 - **Stripe:** a **test-mode** account exists (Attila's, by 30 Oct 2026; login in Apple Passwords).
-  Staging's key is a **restricted** test key named `staging home-server` with only Checkout Sessions
+  Staging's key is a **restricted** test key named `staging home-server` (name kept) with only Checkout Sessions
   Write and PaymentIntents, Charges, Balance, Events Read, set with `install.sh --set-stripe-key`
-  (staging runbook). Staging has **no webhook** (Stripe can't reach home-server); the events poller
+  (staging runbook). Staging has **no webhook** (Stripe can't reach home-vps1); the events poller
   and the Checkout return recognise payments. **Production (when orders are switched on):** a live
   restricted key with the same permissions, and a webhook endpoint
   `https://www.picklemypaddle.com/api/stripe/webhook` for `checkout.session.completed`,
@@ -267,15 +267,15 @@ Names only; never the values.
 
 | Secret | Where | Notes |
 | --- | --- | --- |
-| GitHub commit-status token | `/etc/picklemypaddle/github-status.token` on home-server (root, 600) | Fine-grained token "home-server staging status", commit statuses on the site and integrations repos only; **expires 1 Oct 2027** |
-| Integrations keys, staging | `/etc/picklemypaddle/integrations.env` on home-server (root, 600) | `DATABASE_URL` (written by `install.sh`), `RESEND_API_KEY` and `EMAIL_ALLOWLIST` (SCRUM-69; the service won't start without the allow-list), `ADMIN_LOGINS` (SCRUM-71; personal, not secret), `GST_REGISTERED_FROM` and `BUSINESS_ABN` (SCRUM-81; not secret, empty until registered), `BUSINESS_NAME` (SCRUM-84; empty = PickleMyPaddle), `STRIPE_SECRET_KEY` (restricted test key, set with `install.sh --set-stripe-key`, SCRUM-82; no `STRIPE_WEBHOOK_SECRET` on staging), `HUBSPOT_ACCESS_TOKEN`, `HUBSPOT_PORTAL_ID`; test values only |
-| Blog editor, staging | `/etc/picklemypaddle/editor.env` on home-server (root, 600) | `KEYSTATIC_GITHUB_CLIENT_ID` and `KEYSTATIC_GITHUB_CLIENT_SECRET` (set with `install.sh --set-editor-app`; a new secret can be generated on the GitHub App's page), `KEYSTATIC_SECRET` (cookie key, generated by `install.sh`). No production equivalent |
-| Order database password, staging | `/etc/picklemypaddle/postgres.env` on home-server (root, 600) | `POSTGRES_PASSWORD`, made once by `install.sh`; the data volume only opens with it. `install.sh` also writes the matching `DATABASE_URL` into the staging integrations file above |
+| GitHub commit-status token | `/etc/picklemypaddle/github-status.token` on home-vps1 (root, 600) | Fine-grained token "home-server staging status", commit statuses on the site and integrations repos only; **expires 1 Oct 2027** |
+| Integrations keys, staging | `/etc/picklemypaddle/integrations.env` on home-vps1 (root, 600) | `DATABASE_URL` (written by `install.sh`), `RESEND_API_KEY` and `EMAIL_ALLOWLIST` (SCRUM-69; the service won't start without the allow-list), `ADMIN_LOGINS` (SCRUM-71; personal, not secret), `GST_REGISTERED_FROM` and `BUSINESS_ABN` (SCRUM-81; not secret, empty until registered), `BUSINESS_NAME` (SCRUM-84; empty = PickleMyPaddle), `STRIPE_SECRET_KEY` (restricted test key, set with `install.sh --set-stripe-key`, SCRUM-82; no `STRIPE_WEBHOOK_SECRET` on staging), `HUBSPOT_ACCESS_TOKEN`, `HUBSPOT_PORTAL_ID`; test values only |
+| Blog editor, staging | `/etc/picklemypaddle/editor.env` on home-vps1 (root, 600) | `KEYSTATIC_GITHUB_CLIENT_ID` and `KEYSTATIC_GITHUB_CLIENT_SECRET` (set with `install.sh --set-editor-app`; a new secret can be generated on the GitHub App's page), `KEYSTATIC_SECRET` (cookie key, generated by `install.sh`). No production equivalent |
+| Order database password, staging | `/etc/picklemypaddle/postgres.env` on home-vps1 (root, 600) | `POSTGRES_PASSWORD`, made once by `install.sh`; the data volume only opens with it. `install.sh` also writes the matching `DATABASE_URL` into the staging integrations file above |
 | Integrations keys, production | `/etc/picklemypaddle/integrations.env` on the VPS (root, 600) | Not created yet; live keys only, plus `RESEND_API_KEY` (production refuses to start without it), `DATABASE_URL`, `ADMIN_LOGINS`, `BUSINESS_ABN` (required with a live Stripe key or a GST date, SCRUM-81), and `STRIPE_SECRET_KEY` (live restricted key) with `STRIPE_WEBHOOK_SECRET` (the endpoint's signing secret; required in production with a key, SCRUM-82) |
 | Tailscale node keys | Inside `tailscaled`'s state on each machine (root) | Nothing to copy or rotate by hand; the VPS's key doesn't expire (tagged) |
 | Order database password, production | `/etc/picklemypaddle/postgres.env` on the VPS (root, 600) | Not created yet; made when orders are switched on |
 | VPS SSH key | Private key on Attila's Mac only; passphrase in Apple Passwords | Public half is in the VPS's `authorized_keys` |
-| Claude Code's home-server key | `~/.ssh/pmp-claude` on the Mac (no passphrase) | Public half in `pmp-claude`'s `authorized_keys` on home-server, forced to `pmp-staging` and limited to the Mac's tailnet address (SCRUM-92; the Mac's `~/.ssh/config` host `pmp-staging` uses `home-server.tail8bc7ae.ts.net`). Revoke: `install.sh --claude-access-off` |
+| Claude Code's home-vps1 key | `~/.ssh/pmp-claude` on the Mac (no passphrase) | Public half in `pmp-claude`'s `authorized_keys` on home-vps1, forced to `pmp-staging` and limited to the Mac's tailnet address (SCRUM-92; the Mac's `~/.ssh/config` host `pmp-staging` uses `home-vps1.tail8bc7ae.ts.net`). Revoke: `install.sh --claude-access-off` |
 | Claude's GitHub login | `gh` on the Mac (macOS Keychain) | The machine account's; revoke by removing it as a collaborator. If a fine-grained token is used instead, it expires after 90 days: calendar it |
 | 2FA recovery codes (OVH, Cloudflare, Resend, GitHub, Jira) | Attila's iCloud Notes, one note per service | 2FA codes themselves: Google Authenticator, synced to a Google account |
 | Account logins (OVH, Cloudflare, Google, GitHub, Atlassian, HubSpot, Stripe, Resend) | Apple Passwords (iCloud Keychain) | Only Attila can open it |
@@ -292,7 +292,7 @@ Names only; never the values.
 | On GST registration | Ask the accountant to confirm the rule (the issue date decides). Then set `GST_REGISTERED_FROM` on both hosts and re-run `install.sh`, and set the same date in the site's `siteData.pricing.gstRegisteredFrom` and release it before that day (SCRUM-81, SCRUM-87) |
 | By 30 Dec 2026, then each December | Add the next year's NSW public holidays to integrations `src/orders/holidays.ts` (from nsw.gov.au); its coverage test fails once the list doesn't reach 12 months ahead (SCRUM-73) |
 | 14 Sep 2027 and 1 Oct 2027 | Reminders: add a payment method to OVH (none is stored) or plan to pay by hand |
-| 1 Oct 2027 | GitHub status token "home-server staging status" expires: make a new one, update the file on home-server |
+| 1 Oct 2027 | GitHub status token "home-server staging status" expires: make a new one, update the file on home-vps1 |
 | Before 14 Oct 2027 | Renew `picklemypaddle.com` and the VPS at OVH (both bought 14 Oct 2026 for one year) |
 
 ## Not yet written (later slices of SCRUM-44)

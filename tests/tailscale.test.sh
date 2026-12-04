@@ -20,7 +20,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-HOST="home-server.tail8bc7ae.ts.net"
+HOST="home-vps1.tail8bc7ae.ts.net"
 TS_URL="https://$HOST:8443"
 ED_URL="https://$HOST:8444"
 AD_URL="https://$HOST:8445"
@@ -30,7 +30,7 @@ die() { printf '  \033[31m✗\033[0m %s\n' "$*" >&2; [[ -f "$WORK/out" ]] && sed
 
 mkdir -p "$WORK/bin" "$WORK/stack"
 export FAKE_DIR="$WORK" PATH="$WORK/bin:$PATH" PMP_TEST=1 STACK_DIR="$WORK/stack" VERIFY_TRIES=2 VERIFY_WAIT=0
-export STAGING_LAN_HOST=home-server   # the LAN name is the host's own; tests pin it
+export STAGING_LAN_HOST=home-vps1   # the LAN name is the host's own; tests pin it
 
 # ── stand-ins ──────────────────────────────────────────────────────────────────
 cat >"$WORK/bin/tailscale" <<'PY'
@@ -38,7 +38,7 @@ cat >"$WORK/bin/tailscale" <<'PY'
 """Fake tailscale: keeps the Serve config in $FAKE_DIR/serve.json, logs every call."""
 import json, os, sys
 d = os.environ["FAKE_DIR"]
-host = "home-server.tail8bc7ae.ts.net"
+host = "home-vps1.tail8bc7ae.ts.net"
 args = sys.argv[1:]
 open(f"{d}/tailscale.log", "a").write(" ".join(args) + "\n")
 path = f"{d}/serve.json"
@@ -137,7 +137,7 @@ grep -q '"8445": {"HTTPS": true}' "$WORK/serve.json" || die "1. :8445 (admin) no
 grep -q "\"$HOST:8445\": {\"Handlers\": {\"/\": {\"Proxy\": \"http://127.0.0.1:8100\"}}}" "$WORK/serve.json" || die "1. :8445 doesn't point at the admin's loopback listener"
 grep -q "order admin answers at $AD_URL/admin and lets your Tailscale login in" "$WORK/out" || die "1. admin not confirmed over Tailscale"
 [[ "$(env_val STAGING_PUBLIC_URL)" == "$TS_URL" ]] || die "1. STAGING_PUBLIC_URL not switched"
-[[ "$(env_val STAGING_SITE_ORIGINS)" == "http://home-server:8088,$TS_URL" ]] || die "1. origins: $(env_val STAGING_SITE_ORIGINS)"
+[[ "$(env_val STAGING_SITE_ORIGINS)" == "http://home-vps1:8088,$TS_URL" ]] || die "1. origins: $(env_val STAGING_SITE_ORIGINS)"
 grep -q "up -d --pull never --no-deps integrations" "$WORK/docker.log" || die "1. integrations not restarted"
 grep -q "/api accepts calls from $TS_URL" "$WORK/out" || die "1. CORS not confirmed"
 pass "1. serves $TS_URL → staging, $ED_URL → editor and $AD_URL → admin (loopback), :443 untouched, .env updated, integrations restarted"
@@ -161,7 +161,7 @@ taken="{\"TCP\":{\"8443\":{\"HTTPS\":true}},\"Web\":{\"$HOST:8443\":{\"Handlers\
 reset "$taken"
 ! run --tailscale || die "4. accepted a port in use"
 grep -q "already served by Tailscale" "$WORK/out" || die "4. unclear message"
-[[ "$(cat "$WORK/serve.json")" == "$taken" && "$(env_val STAGING_PUBLIC_URL)" == "http://home-server:8088" ]] || die "4. changed something"
+[[ "$(cat "$WORK/serve.json")" == "$taken" && "$(env_val STAGING_PUBLIC_URL)" == "http://home-vps1:8088" ]] || die "4. changed something"
 pass "4. refuses a port already in use; nothing changed"
 
 # 5 ── funnel already on for the port
@@ -181,7 +181,7 @@ reset "$OTHER_APP"
 ! FAKE_SERVE_CLOBBERS_443=1 run --tailscale || die "7. accepted a change to :443"
 grep -q "other than staging's port changed" "$WORK/out" || die "7. unclear message"
 grep -q -- "--https=8443 off" "$WORK/tailscale.log" || die "7. didn't undo its own change"
-[[ "$(env_val STAGING_PUBLIC_URL)" == "http://home-server:8088" ]] || die "7. .env changed"
+[[ "$(env_val STAGING_PUBLIC_URL)" == "http://home-vps1:8088" ]] || die "7. .env changed"
 pass "7. undoes the change if anything else moved"
 
 # 8 ── off
@@ -191,8 +191,8 @@ other_app_untouched || die "8. the :443 app changed"
 ! grep -q '"8443"' "$WORK/serve.json" || die "8. :8443 still served"
 ! grep -q '"8444"' "$WORK/serve.json" || die "8. :8444 (editor) still served"
 ! grep -q '"8445"' "$WORK/serve.json" || die "8. :8445 (admin) still served"
-[[ "$(env_val STAGING_PUBLIC_URL)" == "http://home-server:8088" ]] || die "8. STAGING_PUBLIC_URL not restored"
-[[ "$(env_val STAGING_SITE_ORIGINS)" == "http://home-server:8088" ]] || die "8. origins: $(env_val STAGING_SITE_ORIGINS)"
+[[ "$(env_val STAGING_PUBLIC_URL)" == "http://home-vps1:8088" ]] || die "8. STAGING_PUBLIC_URL not restored"
+[[ "$(env_val STAGING_SITE_ORIGINS)" == "http://home-vps1:8088" ]] || die "8. origins: $(env_val STAGING_SITE_ORIGINS)"
 run --tailscale-off || die "8. second --tailscale-off failed"
 grep -q "wasn't being served" "$WORK/out" || die "8. second run unclear"
 pass "8. turning it off removes only staging's port and restores .env (and is safe to repeat)"
@@ -209,7 +209,7 @@ reset "$ed_taken"
 ! run --tailscale || die "10. accepted an editor port in use"
 grep -q "already served by Tailscale" "$WORK/out" || die "10. unclear message"
 [[ "$(cat "$WORK/serve.json")" == "$ed_taken" ]] || die "10. changed Serve (staging's port must not be added first)"
-[[ "$(env_val STAGING_PUBLIC_URL)" == "http://home-server:8088" ]] || die "10. .env changed"
+[[ "$(env_val STAGING_PUBLIC_URL)" == "http://home-vps1:8088" ]] || die "10. .env changed"
 pass "10. refuses an editor port already in use, before changing anything"
 
 # 11 ── the admin's port is someone else's: refused before anything is served
@@ -218,7 +218,7 @@ reset "$ad_taken"
 ! run --tailscale || die "11. accepted an admin port in use"
 grep -q "already served by Tailscale" "$WORK/out" || die "11. unclear message"
 [[ "$(cat "$WORK/serve.json")" == "$ad_taken" ]] || die "11. changed Serve (no port may be added first)"
-[[ "$(env_val STAGING_PUBLIC_URL)" == "http://home-server:8088" ]] || die "11. .env changed"
+[[ "$(env_val STAGING_PUBLIC_URL)" == "http://home-vps1:8088" ]] || die "11. .env changed"
 pass "11. refuses an admin port already in use, before changing anything"
 
 # 12 ── the admin's answer through Tailscale
@@ -240,12 +240,12 @@ other_app_untouched || die "13. the :443 app changed"
 ! grep -q '"8443"' "$WORK/serve.json" || die "13. served staging before checking the admin listener"
 pass "13. refuses before changing anything when the admin listener isn't up"
 
-# 14 ── another host (SCRUM-108: staging moves to home-vps1): its own name is the LAN origin, not home-server's
+# 14 ── another host (SCRUM-108): its own name is the LAN origin, whatever the .env.example default says
 reset "$OTHER_APP"
-STAGING_LAN_HOST=home-vps1 run --tailscale || die "14. --tailscale failed on another host"
-[[ "$(env_val STAGING_SITE_ORIGINS)" == "http://home-vps1:8088,$TS_URL" ]] || die "14. origins: $(env_val STAGING_SITE_ORIGINS)"
-STAGING_LAN_HOST=home-vps1 run --tailscale-off || die "14. --tailscale-off failed on another host"
-[[ "$(env_val STAGING_PUBLIC_URL)" == "http://home-vps1:8088" ]] || die "14. public URL restored as $(env_val STAGING_PUBLIC_URL)"
+STAGING_LAN_HOST=home-server run --tailscale || die "14. --tailscale failed on another host"
+[[ "$(env_val STAGING_SITE_ORIGINS)" == "http://home-server:8088,$TS_URL" ]] || die "14. origins: $(env_val STAGING_SITE_ORIGINS)"
+STAGING_LAN_HOST=home-server run --tailscale-off || die "14. --tailscale-off failed on another host"
+[[ "$(env_val STAGING_PUBLIC_URL)" == "http://home-server:8088" ]] || die "14. public URL restored as $(env_val STAGING_PUBLIC_URL)"
 pass "14. on another host the LAN origin and the restored status link carry that host's own name"
 # without the override it is the machine's own hostname
 reset "$OTHER_APP"

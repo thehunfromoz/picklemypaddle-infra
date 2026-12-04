@@ -93,8 +93,8 @@ publish() { # publish <version> <health-status> [no-smoke]
 }
 # Last status posted for a commit, as "<state> | <description>".
 status_of() {
-  grep "^/repos/test/site/statuses/rev-$1 [^ ]* [^ ]* [a-z]* staging/home-server | " "$STATUSES" | tail -n1 |
-    sed -E 's/^[^ ]+ Bearer test-token ([a-z]+) staging\/home-server \| /\1 | /'
+  grep "^/repos/test/site/statuses/rev-$1 [^ ]* [^ ]* [a-z]* staging/home-vps1 | " "$STATUSES" | tail -n1 |
+    sed -E 's/^[^ ]+ Bearer test-token ([a-z]+) staging\/home-vps1 \| /\1 | /'
 }
 served() { curl -fsS "http://127.0.0.1:$PORT/" 2>/dev/null || echo "(no answer)"; }
 # Keep the updater's own log too: on failure it says what it did (and where it stopped).
@@ -203,9 +203,9 @@ for path in /keystatic /keystatic/x /api/keystatic/github/login; do
   code="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT$path")"
   [[ "$code" == 404 ]] || die "LAN listener answers $path with $code (expected 404)"
 done
-grep -q "^/repos/test/site/statuses/rev-ED2 Bearer test-token success staging/home-server/editor | " "$STATUSES" ||
-  die "editor status not posted as staging/home-server/editor: $(grep rev-ED2 "$STATUSES" || echo none)"
-! grep -q "^/repos/test/site/statuses/rev-ED2 [^ ]* [^ ]* [a-z]* staging/home-server | " "$STATUSES" ||
+grep -q "^/repos/test/site/statuses/rev-ED2 Bearer test-token success staging/home-vps1/editor | " "$STATUSES" ||
+  die "editor status not posted as staging/home-vps1/editor: $(grep rev-ED2 "$STATUSES" || echo none)"
+! grep -q "^/repos/test/site/statuses/rev-ED2 [^ ]* [^ ]* [a-z]* staging/home-vps1 | " "$STATUSES" ||
   die "editor posted under the site's status name"
 bound="$(docker compose --project-directory "$STACK_DIR" -f "$STACK_DIR/compose.staging.yml" port gateway 8081)"
 [[ "$bound" == "127.0.0.1:$EDITOR_PORT" ]] || die "editor listener published on $bound, not loopback only"

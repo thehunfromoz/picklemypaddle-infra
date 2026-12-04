@@ -41,7 +41,7 @@ jobs:
       - name: install.sh --tailscale / --tailscale-off (stand-in tailscale)
         run: bash tests/tailscale.test.sh
       # SCRUM-92. Part 2 creates a real pmp-claude user, sudo rule and forced command on the runner.
-      - name: Claude Code's home-server access is limited to pmp-staging
+      - name: Claude Code's home-vps1 access is limited to pmp-staging
         run: bash tests/claude-access.test.sh
       - name: Compose file is valid
         run: |
@@ -171,7 +171,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Pull :staging images anonymously (as home-server will)
+      - name: Pull :staging images anonymously (as home-vps1 will)
         run: |
           docker pull ghcr.io/thehunfromoz/picklemypaddle-site-editor:staging || {
             echo "::error::Can't pull the blog editor image without logging in. Merge picklemypaddle-site #41 first, then make the picklemypaddle-site-editor GHCR package public."; exit 1; }
@@ -192,7 +192,7 @@ jobs:
           # SCRUM-69: integrations won't start outside production without an email allow-list.
           # No Resend key here, so nothing is ever sent from CI.
           printf 'EMAIL_ALLOWLIST=ci@example.org\n' >>/tmp/integrations.env
-          # SCRUM-71: the order admin lets this login in (the real one is in home-server's secrets file).
+          # SCRUM-71: the order admin lets this login in (the real one is in home-vps1's secrets file).
           printf 'ADMIN_LOGINS=ci-admin@example.org\n' >>/tmp/integrations.env
           sed -i 's|^INTEGRATIONS_ENV_FILE=.*|INTEGRATIONS_ENV_FILE=/tmp/integrations.env|' staging/.env
           sed -i 's|^POSTGRES_ENV_FILE=.*|POSTGRES_ENV_FILE=/tmp/postgres.env|' staging/.env
@@ -245,7 +245,7 @@ jobs:
           if grep -qi '^server:' <<<"$headers"; then echo "::error::editor listener leaks a Server header"; exit 1; fi
           # ... and GitHub sign-in returns to the Tailscale HTTPS address the GitHub App expects.
           login="$(curl -s -o /dev/null -D - http://127.0.0.1:8101/api/keystatic/github/login)"
-          want='redirect_uri=https%3A%2F%2Fhome-server.tail8bc7ae.ts.net%3A8444%2Fapi%2Fkeystatic%2Fgithub%2Foauth%2Fcallback'
+          want='redirect_uri=https%3A%2F%2Fhome-vps1.tail8bc7ae.ts.net%3A8444%2Fapi%2Fkeystatic%2Fgithub%2Foauth%2Fcallback'
           grep -qi "^location: https://github.com/login/oauth/authorize?client_id=Iv1.citestclient&$want" <<<"$login" || {
             echo "::error::sign-in doesn't return to the Tailscale address: $(grep -i '^location' <<<"$login" | tr -d '\r')"; exit 1; }
           # Nothing on the LAN interface: the port isn't bound to 0.0.0.0.

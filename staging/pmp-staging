@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# pmp-staging: the only thing Claude Code may run on home-server (SCRUM-92).
+# pmp-staging: the only thing Claude Code may run on home-vps1 (SCRUM-92).
 #
-# Claude reaches home-server as the user `pmp-claude`, whose SSH key is forced to
+# Claude reaches home-vps1 as the user `pmp-claude`, whose SSH key is forced to
 # pmp-staging-ssh, which runs `sudo -n /usr/local/sbin/pmp-staging <args>`. The sudoers entry
 # allows that one file and nothing else, and `pmp-claude` is not in the docker group
-# (which is root-equivalent). So what Claude can do on home-server is exactly the list below.
+# (which is root-equivalent). So what Claude can do on home-vps1 is exactly the list below.
 #
 #   status                       timers, last update, containers, versions, known-bad builds
 #   logs <service> [lines]       last lines (default 100, at most 500) of: site integrations

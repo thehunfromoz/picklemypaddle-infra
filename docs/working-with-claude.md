@@ -8,7 +8,7 @@ file short and current; update it in the same PR as any change to how we work.
 
 **Where Claude works (SCRUM-92, from 4 Nov 2026):** mainly **Claude Code on Attila's Mac Studio**, in
 `~/Projects/picklemypaddle` ([runbooks/claude-code-mac.md](../runbooks/claude-code-mac.md)). There it
-has Docker, reaches home-server through `ssh pmp-staging …` only (over the tailnet, so only while
+has Docker, reaches home-vps1 through `ssh pmp-staging …` only (over the tailnet, so only while
 Tailscale is up on the Mac); Attila merges its PRs by hand for now (see Merging). Cloud
 sessions (claude.ai/code) still work for Jira, research and docs, with the limits listed under
 "Cloud sessions" below.
@@ -42,7 +42,7 @@ the record. Epics:
 - **SCRUM-9 payments** (refined 30 Oct 2026; Sprint 3): 81 pricing/postage/GST → 63 discount
   codes → 82 Stripe → 83 reminder and unpaid lapse → 84 receipts and invoices → 85 clubs and
   batch invoices → 86 ledger → 87 policies and runbooks. Launch gates: 81, 82, 83, 84, 87 and 63.
-  Stripe can't reach home-server, so staging sees payments through the Checkout return and an
+  Stripe can't reach home-vps1, so staging sees payments through the Checkout return and an
   events poller; the webhook is production only.
 - **SCRUM-11 launch:** its "is blocked by" links are the launch checklist.
 - SCRUM-10 clubs, SCRUM-12 agents, SCRUM-21 security/privacy.
@@ -56,12 +56,12 @@ UAT → next batch.**
   of [qa-gates.md](qa-gates.md)) and a Definition of Done before work starts.
 - **Batch approval:** before building, Claude sends Attila a short batch summary: the stories, the
   PRs it expects in each repo, what each changes, its recommendations, and anything touching
-  production, security controls or what runs as root on home-server (`staging/pmp-staging`,
+  production, security controls or what runs as root on home-vps1 (`staging/pmp-staging`,
   `claude-access.sh`, `install.sh`), flagged. Nothing is built until he approves. Work found
   outside the approved batch goes back to him first.
 - **Definition of Done (standard):** CI green, with the new tests seen in the counts; **a regression
   test for every acceptance criterion, each seen failing once**; the story's qa-gates row updated;
-  deployed to staging with a green `staging/home-server` tick; docs and runbooks updated in the same
+  deployed to staging with a green `staging/home-vps1` tick; docs and runbooks updated in the same
   PR; and **Attila's UAT**.
 - **Test report on every story (decided 4 Nov 2026):** before UAT, Claude posts one comment on the
   story with two parts:
@@ -104,7 +104,7 @@ UAT → next batch.**
   within an approved batch, **Claude merges its own PRs** (squash) when: the required checks are green and the new tests actually ran; the **pr-review-toolkit**
   review (agents that didn't write the code) has checked the diff against the acceptance criteria and
   its findings are fixed or answered on the PR; and the branch is current with `main`. After merging,
-  Claude watches `staging/home-server` and fixes forward or reverts (by PR, same rules) if it goes
+  Claude watches `staging/home-vps1` and fixes forward or reverts (by PR, same rules) if it goes
   red. A merge only reaches staging: production changes only when Attila deploys a release.
   **Attila merges** a PR that widens Claude's own access (this guide's merge rule, `pmp-staging`,
   `claude-access.sh`, the rulesets) unless the batch says otherwise. Rulesets enforce PRs and passing
@@ -188,11 +188,11 @@ them). In a cloud session, these need Attila, so give him exact click-paths or c
 - create PRs with `gh pr create` (no GraphQL): use
   `gh api repos/<owner>/<repo>/pulls -f title=… -f head=… -f base=main -F body=@file`.
 
-Nothing on Attila's LAN can be reached from a cloud session: home-server results come back through
+Nothing on Attila's LAN can be reached from a cloud session: home-vps1 results come back through
 GitHub commit statuses, or Attila pastes command output. **From the Mac, Claude runs
 `ssh pmp-staging <command>`** (status, logs, update, retry, smoke, install from `main`, CLIs,
 read-only SQL, setting names), listed in the [staging runbook](../runbooks/staging-home-server.md#claude-codes-access-scrum-92).
-Anything else on home-server (secrets, Tailscale, other apps) is still Attila's.
+Anything else on home-vps1 (secrets, Tailscale, other apps) is still Attila's.
 
 ## CI and releases
 
@@ -206,7 +206,7 @@ Anything else on home-server (secrets, Tailscale, other apps) is still Attila's.
 - Merge to `main` publishes `ghcr.io/thehunfromoz/<repo>:staging` and `:<sha>` (site also
   `picklemypaddle-site-smoke:<sha>`). A `vX.Y.Z` release re-tags without rebuilding. The
   publish step fails unless every image is readable back from GHCR. All three GHCR
-  packages are public (home-server pulls anonymously).
+  packages are public (home-vps1 pulls anonymously).
 - **Multi-platform images (SCRUM-107).** `image.yml` takes `platforms` (default `linux/amd64`, so a
   caller that doesn't opt in sees no change). With `linux/amd64,linux/arm64`: the amd64 image is
   still the one the container test runs against and Trivy scans; every platform is also built on
@@ -222,7 +222,7 @@ Anything else on home-server (secrets, Tailscale, other apps) is still Attila's.
 - Shared steps that pipe through `tee` must `set -o pipefail` (fixed 13 Oct; before that, test
   failures never failed a job). Failures surface as `::error` annotations. In infra CI the
   site smoke suite (`EXPECT_STAGING=1`, through the gateway) annotates its failing tests,
-  which is the quickest way to see why home-server rolled back.
+  which is the quickest way to see why home-vps1 rolled back.
 - **Site `.trivyignore` expires 17 Dec 2026** (SCRUM-38, SCRUM-60; extended week by week to 16 Nov, then renewed on 3 Dec). It accepts, for a limited
   time, the four HIGH findings the 2 Dec scan found in the `caddy:2-alpine` base image (Go 1.27.3):
   `CVE-2026-78661`, `CVE-2026-107494`, `CVE-2026-124709` and `CVE-2026-140044`. Remove it once a
@@ -249,29 +249,30 @@ Anything else on home-server (secrets, Tailscale, other apps) is still Attila's.
   its own PRs when `main` moves, so don't edit its branches; a PR that conflicts after a
   sibling merges fixes itself within a minute or two.
 
-## Staging (home-server, 192.168.1.24, Ubuntu)
+## Staging (home-vps1, 192.168.1.24, Ubuntu)
 
-- http://home-server:8088: the gateway routes `/api/*` to integrations, everything else to
+- http://home-vps1:8088: the gateway routes `/api/*` to integrations, everything else to
   the site. `/version.txt` shows the live site commit.
-- **home-server's CPU predates x86-64-v2** (no SSE4.2; Core 2 class). Native code built for v2
-  crashes there although CI (newer runners) passes: sharp's prebuilt binaries did on 26 Oct 2026
+- **The retired home-server's CPU predated x86-64-v2** (no SSE4.2; Core 2 class), and the VPS and the
+  home-vps1 VM don't. Native code built for v2
+  crashed there although CI (newer runners) passes: sharp's prebuilt binaries did on 26 Oct 2026
   (SCRUM-66), so integrations uses Alpine's libvips tools instead. Check any new native dependency
   or base image against this. integrations' container test runs the image under QEMU
   `-cpu Penryn` to catch it; QEMU's `qemu64` model is too old even for Node, so use Penryn.
 - **Blog editor (SCRUM-34):** Keystatic, staging only, Tailscale only:
-  `https://home-server.tail8bc7ae.ts.net:8444/keystatic` → Tailscale Serve → the gateway's
+  `https://home-vps1.tail8bc7ae.ts.net:8444/keystatic` → Tailscale Serve → the gateway's
   second listener (`:8081`, published on `127.0.0.1:8101` only) → `editor:4321`. The LAN
   listener 404s `/keystatic*` and `/api/keystatic*`. Its image (`picklemypaddle-site-editor`)
   is built from the site's `Dockerfile.editor` + `astro.editor.config.mjs`; the public build
   (`astro.config.mjs`) and the production stack never include it, and CI checks both. Posts
   are saved on `blog/…` branches and published by PR. Its GitHub status is
-  `staging/home-server/editor` (a service's `com.picklemypaddle.status-context` label), so it
-  never overwrites the site's `staging/home-server`. Shared `image.yml` publishes it through
+  `staging/home-vps1/editor` (a service's `com.picklemypaddle.status-context` label), so it
+  never overwrites the site's `staging/home-vps1`. Shared `image.yml` publishes it through
   `staging-extra-images` (`:<sha>` and `:staging`). If the tailnet name or port 8444 changes,
   the GitHub App callback URL, `EDITOR_HOST`/`EDITOR_PORT` in `Dockerfile.editor` and the
   staging `.env` must change together.
 - A pull-based updater (systemd timer, 2 min) deploys, health-checks, runs the smoke tests
-  and rolls back on failure. It posts the result as a `staging/home-server` commit status.
+  and rolls back on failure. It posts the result as a `staging/home-vps1` commit status.
   Full detail is in `runbooks/staging-home-server.md`.
 - **Order database (SCRUM-64):** Postgres 18 on an internal network only integrations joins,
   started by the updater before any update (labelled `com.picklemypaddle.dependency`), backed up
@@ -282,7 +283,7 @@ Anything else on home-server (secrets, Tailscale, other apps) is still Attila's.
   hour (everything arrives from the Docker bridge address); production keeps 5 and the service
   refuses to start with a relaxed limit.
 - Changes to `staging/` take effect only after `git pull && sudo ./staging/install.sh` on
-  home-server (`--check` warns when the installed files are stale). `install.sh` restarts the
+  home-vps1 (`--check` warns when the installed files are stale). `install.sh` restarts the
   gateway before the first update: a running gateway keeps its old Caddyfile until it is
   recreated. Hand-run compose commands need `-f compose.staging.yml` from
   `/opt/picklemypaddle/staging`.
@@ -295,12 +296,12 @@ Anything else on home-server (secrets, Tailscale, other apps) is still Attila's.
 - **Claude's access (SCRUM-92):** user `pmp-claude`, key forced to `pmp-staging` and locked to the Mac's
   tailnet address, one sudo rule; `install.sh --claude-access [<key-file> <address>]` /
   `--claude-access-off`; every call in `journalctl -t pmp-staging`.
-- Secrets live only on home-server (root, 600): `/etc/picklemypaddle/github-status.token`
+- Secrets live only on home-vps1 (root, 600): `/etc/picklemypaddle/github-status.token`
   and `/etc/picklemypaddle/integrations.env` (test-mode keys only).
 - **NSW public holidays (SCRUM-73)** live in integrations `src/orders/holidays.ts` (nsw.gov.au,
   two years ahead). Its coverage test fails once they don't reach 12 months ahead: add the next
   year then, not by guessing.
-- **Order admin (SCRUM-71/72):** `https://home-server.tail8bc7ae.ts.net:8445/admin` (tailnet only)
+- **Order admin (SCRUM-71/72):** `https://home-vps1.tail8bc7ae.ts.net:8445/admin` (tailnet only)
   → Tailscale Serve → the gateway's third listener (`:8082`, published on `127.0.0.1:8100` only) →
   `integrations-admin:8081` over the internal `pmp-staging-admin` network. The LAN listener 404s
   `/admin*`. integrations believes `Tailscale-User-Login` only from the gateway on that network and
@@ -308,7 +309,7 @@ Anything else on home-server (secrets, Tailscale, other apps) is still Attila's.
   `https://pmp-prod.tail8bc7ae.ts.net/admin` (Serve on the tailnet's 443 → `127.0.0.1:8100`),
   503 until orders are on. In tests and CI, fake the identity headers on the loopback listener
   (`tests/helpers/admin.ts`, `tests/e2e/server.ts`).
-- **Tailscale (SCRUM-38):** staging is also at `https://home-server.tail8bc7ae.ts.net:8443`
+- **Tailscale (SCRUM-38):** staging is also at `https://home-vps1.tail8bc7ae.ts.net:8443`
   (tailnet only, never Funnel), via `install.sh --tailscale` / `--tailscale-off`. Port 443
   on that name serves another app (`localhost:3000`): never touch it. CORS origins are
   `STAGING_SITE_ORIGINS` (comma-separated); `STAGING_PUBLIC_URL` is only the status link.
@@ -346,14 +347,13 @@ The shared order rules live in integrations `src/orders/rules.ts`; the site's
   Release on the site repo (Attila publishes it; the session can't create tags).
 - **One gateway, several websites.** The Caddy gateway serves every site on the VPS: one file each in
   `production/gateway/sites/`, each site its own Compose project and private network (Attila plans a
-  consulting/showcase site, possibly a third; not AdventureLog, which stays on home-server via
-  Tailscale). Steps: "Adding another website" in the production runbook. Static or light sites only
+  consulting/showcase site, possibly a third; not AdventureLog, which gets its own VM next year). Steps: "Adding another website" in the production runbook. Static or light sites only
   (2 vCores, 4 GB). This repo may be split or renamed once the consulting site is built.
-- The VPS can't be reached from the session: Attila pastes command output, as for home-server.
+- The VPS can't be reached from the session: Attila pastes command output, as for staging.
 - Production-only behaviour lives in `production/`; the site image is the same one staging runs.
   The site image bakes in `SITE_URL`, so it is built with the production address (site PR #31);
   releases must be cut from a commit that includes it. `update.sh` refuses (and rolls back) any
-  release whose pages still name `home-server`.
+  release whose pages still name `home-vps1`.
 - Secrets (when integrations arrive) go in `/etc/picklemypaddle/integrations.env` on the VPS (root,
   600), live keys only, same pattern as staging.
 

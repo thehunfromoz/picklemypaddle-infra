@@ -22,7 +22,7 @@ them off in your reply draft.
 
 ### 1. The service (orders, photos, HubSpot)
 
-1. Open the admin: staging `https://home-server.tail8bc7ae.ts.net:8445/admin/retention`, production
+1. Open the admin: staging `https://home-vps1.tail8bc7ae.ts.net:8445/admin/retention`, production
    `https://pmp-prod.tail8bc7ae.ts.net/admin/retention`. Choose **Erase a customer's data on request**.
 2. Enter the email address the customer ordered with. If they used more than one, do each.
 3. Read the preview:

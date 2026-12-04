@@ -11,8 +11,8 @@ Where they run:
   Site: `lint check test:unit test:e2e check:lighthouse check:secrets check:links`, then the image
   build, container test and Trivy scan. Integrations: `typecheck test build test:e2e`, then the
   image and container test (QEMU `-cpu Penryn`, real Postgres 18).
-- **Staging smoke**: home-server runs each site build's own smoke image through the gateway after
-  every deploy (`EXPECT_STAGING=1`) and rolls back on failure. That's the `staging/home-server` status.
+- **Staging smoke**: home-vps1 runs each site build's own smoke image through the gateway after
+  every deploy (`EXPECT_STAGING=1`) and rolls back on failure. That's the `staging/home-vps1` status.
 - **Infra CI**: `.github/workflows/ci.yml` in this repo: shellcheck, compose and Caddyfile rules,
   updater, production deploy and rollback, backup, Tailscale and Claude-access tests.
 
@@ -47,14 +47,14 @@ Where they run:
 | Container images | Trivy scan (HIGH and CRITICAL), container tests | CI (image job) | site `.trivyignore` expires 16 Nov 2026 |
 | Multi-platform images (SCRUM-107: amd64 for the VPS, arm64 for the Mac Studio staging VM) | infra `tests/image_multiarch_test.py` (the workflow's own shell against a fake `docker`: every platform built on a PR without pushing, extras published before the main image with the right tags, each platform read back from GHCR, inputs refused when wrong, default stays amd64 only); in a caller that opts in, every platform is built on every PR | infra CI `lint`; the caller's image job | the arm64 variant is not Trivy-scanned separately (same Alpine packages as amd64); that the arm64 images actually run is checked by hand on the arm64 host (UAT); untagged per-platform versions are not pruned |
 | Container images | Trivy scan (HIGH and CRITICAL), container tests | CI (image job) | site `.trivyignore` expires 17 Dec 2026 |
-| Old CPU on home-server (pre x86-64-v2) | integrations container test under QEMU `-cpu Penryn` | CI | the site image isn't run under Penryn (static Caddy, low risk) |
+| Old CPU (pre x86-64-v2, the retired home-server's class) | integrations container test under QEMU `-cpu Penryn` | CI | the site image isn't run under Penryn (static Caddy, low risk) |
 | Staging and production stacks | compose and Caddyfile rules, loopback-only listeners, internal networks, orders off in production; `tailscale.sh` takes the LAN origin from the host's own name (`tests/tailscale.test.sh` cases 14, 14b, seen failing with the old hard-coded name) | infra CI `lint`, `site-image` | that staging runs on arm64 (home-vps1) is checked by hand on the VM (UAT) |
 | Deploy, rollback, recovery | updater tests; production `update.sh` tests | infra CI `updater` | |
 | Backups | backup writes, restores into scratch and prunes | infra CI `updater` | no off-site copy or dated restore test yet (SCRUM-44) |
 | Privacy (no street address or photos in HubSpot; status page minimal) | integrations `crm`, `status`, `logs` (no personal data in logs) | CI | |
 | Abuse limits | integrations `abuse` (honeypot, timing, per-IP and per-email limits) | CI | |
 | Placeholders never shown | `check:placeholders` (blocks releases); production refuses `[To confirm: …]` templates | release, production start | |
-| Claude Code's access to home-server | infra `tests/claude-access.test.sh` (incl. the address `on` offers when `sudo` hides `SSH_CLIENT`, and `install.sh --claude-access <key-file> <address>`; the key's `from=` is exactly one IPv4/IPv6 address, SCRUM-100) | infra CI `lint` | Part 2 (real user and sudo, interactive `on`) runs only in CI; access over the tailnet is checked by hand with `ssh pmp-staging status` |
+| Claude Code's access to home-vps1 | infra `tests/claude-access.test.sh` (incl. the address `on` offers when `sudo` hides `SSH_CLIENT`, and `install.sh --claude-access <key-file> <address>`; the key's `from=` is exactly one IPv4/IPv6 address, SCRUM-100) | infra CI `lint` | Part 2 (real user and sudo, interactive `on`) runs only in CI; access over the tailnet is checked by hand with `ssh pmp-staging status` |
 
 ## How a story uses this
 
