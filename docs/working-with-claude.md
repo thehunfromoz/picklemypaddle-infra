@@ -479,9 +479,13 @@ The shared order rules live in integrations `src/orders/rules.ts`; the site's
 - **Turnaround at Accept (SCRUM-105):** orders and club requests use the same logic, 1 to 65
   business days, or reject with a reason; no change once in the queue; the agreement (clause 2.2)
   states the usual 10 and Attila's right to change it per batch; the club is always told the number.
-- **Club link and requests (SCRUM-95, SCRUM-96; approved 11 Nov, not yet built):** one private link per
-  club (`/club#<token>`, traceable who and when), no login area: batches, invoices, upcoming
-  pickups, replace-token, "email me my link". Request form: pickup (count, days and times) or
+- **Club link (SCRUM-95, built 7 Dec; refined 7 Dec, Jira comment 10259):** one private link per club
+  (`/club#<token>`), no login: batches with their expected return (each batch's turnaround, set when
+  it's recorded), invoices with Pay by card. Admin Send (earlier links keep working) and Replace
+  (revokes them all); the welcome on recording the "I agree"; "Email me my club link" to the billing
+  and enquiry contacts. Logged: sent, replaced, requested, welcome (club and time only). Tags with
+  SCRUM-97, upcoming pickups with SCRUM-96.
+- **Club requests (SCRUM-96; approved 11 Nov, refined 7 Dec in comment 10260, not yet built).** Request form: pickup (count, days and times) or
   "I've posted a box" (count, tracking, date, creates a batch). Pickup is blocked outside the
   area with a note to email us if just outside, and only for clubs whose Method is local. No
   recurring pickups for now. Attila accepts or rejects a request in admin using SCRUM-105's field;
