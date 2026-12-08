@@ -485,6 +485,15 @@ The shared order rules live in integrations `src/orders/rules.ts`; the site's
   (revokes them all); the welcome on recording the "I agree"; "Email me my club link" to the billing
   and enquiry contacts. Logged: sent, replaced, requested, welcome (club and time only). Tags with
   SCRUM-97, upcoming pickups with SCRUM-96.
+- **Club admin follow-ups (SCRUM-111, decided 8 Dec from SCRUM-95's UAT):** the Clubs list shows each
+  club's accepted agreement version and date, and a newer version sent with no reply; no time limit is
+  coded (Attila makes a silent club Inactive when he judges). "Send latest agreement" to ticked Active or
+  Agreement sent clubs (an "All clubs" box, all unticked on load); status doesn't change. Recording a
+  batch emails the club's contacts a pickup/received note with the club link (their receipt). A paid
+  invoice shows "Thank you for your business." instead of how to pay. Admin links in a ☰ menu; the admin
+  CSP allows `script-src 'self'` for that one box. "Email me my club link" is counted per day and outcome
+  (counts only, never an address), last 14 days on the Clubs page. Same counters for the order form's
+  lookup: SCRUM-112, not refined.
 - **Club requests (SCRUM-96; approved 11 Nov, refined 7 Dec in comment 10260, not yet built).** Request form: pickup (count, days and times) or
   "I've posted a box" (count, tracking, date, creates a batch). Pickup is blocked outside the
   area with a note to email us if just outside, and only for clubs whose Method is local. No
