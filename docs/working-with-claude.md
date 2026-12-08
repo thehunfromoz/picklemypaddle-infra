@@ -494,6 +494,14 @@ The shared order rules live in integrations `src/orders/rules.ts`; the site's
   CSP allows `script-src 'self'` for that one box. "Email me my club link" is counted per day and outcome
   (counts only, never an address), last 14 days on the Clubs page. Same counters for the order form's
   lookup: SCRUM-112, not refined.
+- **Follow-ups from SCRUM-111's UAT (SCRUM-113/114/115, decided 8 Dec).** The admin Orders page lists
+  orders and club batches in one table (Individuals and Clubs boxes; a batch counts under the closest
+  order status; sortable columns, 10/25/50/100 rows a page, search by reference or name). The "Email me
+  my club link" counters sit behind one line; each day links to a log of its newest 20 requests with
+  the address typed (14 days, no IP; the privacy page says so). Return postage: we pay it when at least
+  2 paddles in a posted batch are re-gritted; with fewer, the club pays unless it put a prepaid return
+  label in the box (agreement 0.6, 5.3A; clubs still on 0.5 keep free return postage). A refunded batch
+  showing as Paid on Open batches is checked in SCRUM-101.
 - **Club requests (SCRUM-96; approved 11 Nov, refined 7 Dec in comment 10260, not yet built).** Request form: pickup (count, days and times) or
   "I've posted a box" (count, tracking, date, creates a batch). Pickup is blocked outside the
   area with a note to email us if just outside, and only for clubs whose Method is local. No
