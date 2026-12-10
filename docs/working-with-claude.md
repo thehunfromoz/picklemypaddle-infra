@@ -451,7 +451,8 @@ The shared order rules live in integrations `src/orders/rules.ts`; the site's
   with all metadata stripped on the server; 10 MB per photo, 60 MB per request.
 - **Abuse:** honeypot, 3-second minimum fill time, 5 orders per IP per hour and 3 per email per
   day (configurable per environment; production never relaxed for tests). No third-party
-  CAPTCHA (CSP).
+  CAPTCHA (CSP). Lookups on the private status and receipt pages: 120 per IP per hour, one count for
+  both, unknown tokens included (SCRUM-128, `STATUS_LIMIT_PER_IP_HOUR`); a 429 there says the link is fine.
 - **Retention (SCRUM-75, built 30 Oct):** a daily job in integrations (`src/orders/retention.ts`),
   with a 14-day heads-up and per-order extensions in admin (Retention page). Photos: 12 months
   after Completed. Rejected, Withdrawn and Lapsed orders never paid: deleted 12 months later.
@@ -500,6 +501,14 @@ The shared order rules live in integrations `src/orders/rules.ts`; the site's
   "Settled"; money owing only because of a refund makes the batch page ask "write off the refunded A$x" or
   "the club owes this again" (kept per refund). The admin club page rework, a Club Change Log and the enquiry
   in HubSpot are SCRUM-125. The admin handbook (SCRUM-121) must explain payments, refunds and write-offs.
+- **Batch of 10 Dec 2026 (SCRUM-124, 128, 130, 99, 76).** Admin tables share one pattern
+  (`src/admin/table.ts`): a scroll box, a pager and Rows (3, 10, 25, 50, 100) at the foot, everything in the
+  URL; Orders, the club page and Documents use it (Documents: 25 a page, a date range, a Buyer column, paged in
+  the database, no cap). A club's two contacts are emailed when it asks for a pickup or announces a posted box
+  (no link, token or note in it), and a changed billing or enquiry email offers to Replace the club link (never
+  automatic); "replace when the committee changes, and yearly" belongs in the admin handbook (SCRUM-121), not
+  the agreement (a new version needs approval). An order email's status token is kept after a temporary send
+  failure. SCRUM-76 (iPhone photos) was not reproduced; the check is Attila's iPhone.
 - **Follow-ups from SCRUM-111's UAT (SCRUM-113/114/115, decided 8 Dec).** The admin Orders page lists
   orders and club batches in one table (Individuals and Clubs boxes; a batch counts under the closest
   order status; sortable columns, 10/25/50/100 rows a page, search by reference or name). The "Email me
