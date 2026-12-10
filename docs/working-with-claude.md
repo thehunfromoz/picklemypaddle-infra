@@ -494,6 +494,12 @@ The shared order rules live in integrations `src/orders/rules.ts`; the site's
   CSP allows `script-src 'self'` for that one box. "Email me my club link" is counted per day and outcome
   (counts only, never an address), last 14 days on the Clubs page. Same counters for the order form's
   lookup: SCRUM-112, not refined.
+- **From SCRUM-116's UAT (decided 10 Dec 2026):** a later adjustment note lists the earlier ones on the invoice
+  and the total credited (frozen; a note's link also opens those); batch rows show invoiced, written off,
+  charged, paid and owing with a Disputed link; an invoice written off in full with nothing paid reads
+  "Settled"; money owing only because of a refund makes the batch page ask "write off the refunded A$x" or
+  "the club owes this again" (kept per refund). The admin club page rework, a Club Change Log and the enquiry
+  in HubSpot are SCRUM-125. The admin handbook (SCRUM-121) must explain payments, refunds and write-offs.
 - **Follow-ups from SCRUM-111's UAT (SCRUM-113/114/115, decided 8 Dec).** The admin Orders page lists
   orders and club batches in one table (Individuals and Clubs boxes; a batch counts under the closest
   order status; sortable columns, 10/25/50/100 rows a page, search by reference or name). The "Email me
