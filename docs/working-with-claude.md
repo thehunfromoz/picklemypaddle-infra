@@ -213,24 +213,30 @@ Anything else on home-vps1 (secrets, Tailscale, other apps) is still Attila's.
   packages are public (home-vps1 pulls anonymously).
 - **Multi-platform images (SCRUM-107).** `image.yml` takes `platforms` (default `linux/amd64`, so a
   caller that doesn't opt in sees no change). With `linux/amd64,linux/arm64`: the amd64 image is
-  still the one the container test runs against and Trivy scans; every platform is also built on
+  still the one the container test runs against; Trivy scans it and, before anything is pushed, the
+  arm64 variant too (built with the same arguments, exported as a docker archive, which Trivy's `--input` reads; BuildKit's OCI tarball it can't; SCRUM-110); every platform is also built on
   every run (pull requests too, nothing pushed); a merge to `main` publishes the main and extra
   images as multi-platform images (extras first) and fails unless each platform reads back from
   GHCR. Every extra image needs a `local-tag=Dockerfile` line in `extra-image-builds` (context is the
   repo root); build arguments that aren't fixed come from `extra-build-args-script`, which prints
   `<local-tag> ARG=value` lines. Extras are rebuilt from their Dockerfile for the published
   platforms. Release re-tagging (`imagetools create`) already copes with multi-platform images.
-  Pruning removes the tagged SHA version only; the small untagged per-platform versions stay
-  (follow-up). Tests: `tests/image_multiarch_test.py`, which runs the workflow's own shell against a
-  fake `docker`.
+  Pruning (SCRUM-110) deletes SHA-only versions beyond the newest 20, then untagged versions that no
+  remaining tagged image (`:staging`, kept SHAs, `v*`) lists and that are over 24 hours old; if any
+  tagged image can't be read it deletes no untagged version of that package. `prune-dry-run: true` on a
+  caller runs it on a pull request, deleting nothing (how to test a prune change from a branch ref).
+  Tests: `tests/image_multiarch_test.py`, which runs the workflow's own shell and Python against a
+  fake `docker` and `gh`.
 - Shared steps that pipe through `tee` must `set -o pipefail` (fixed 13 Oct; before that, test
   failures never failed a job). Failures surface as `::error` annotations. In infra CI the
   site smoke suite (`EXPECT_STAGING=1`, through the gateway) annotates its failing tests,
   which is the quickest way to see why home-vps1 rolled back.
-- **Site `.trivyignore` expires 17 Dec 2026** (SCRUM-38, SCRUM-60; extended week by week to 16 Nov, then renewed on 3 Dec). It accepts, for a limited
-  time, the four HIGH findings the 2 Dec scan found in the `caddy:2-alpine` base image (Go 1.27.3):
-  `CVE-2026-78661`, `CVE-2026-107494`, `CVE-2026-124709` and `CVE-2026-140044`. Remove it once a
-  Caddy image that scans clean is out (or Caddy is built in the site Dockerfile), or re-review the expiry with Attila.
+- **Site `.trivyignore` expires 31 Mar 2027** (SCRUM-38, SCRUM-60; extended week by week to 16 Nov, renewed on 3 Dec;
+  on 11 Dec Attila accepted all five while the site runs on staging only, to be decided **before the first production
+  release**, SCRUM-20). It accepts the HIGH findings in the `caddy:2-alpine` base image: `CVE-2026-78661`,
+  `CVE-2026-107494`, `CVE-2026-124709`, `CVE-2026-140044` (2 Dec scan) and `CVE-2026-116591` (klauspost/compress
+  1.20.1, 11 Dec scan). Remove it once a Caddy image that scans clean is out (or Caddy is built in the site
+  Dockerfile); a production release before 31 Mar 2027 reviews it with Attila first.
   The site's `caddy-base-check.yml` scans the base image every Monday 08:30 Sydney time
   (without the ignore file) and leaves a `caddy-base-clean` or `caddy-base-vulnerable`
   annotation on the run; when it says clean, delete the `.trivyignore` block and that workflow
@@ -257,12 +263,11 @@ Anything else on home-vps1 (secrets, Tailscale, other apps) is still Attila's.
 
 - http://home-vps1:8088: the gateway routes `/api/*` to integrations, everything else to
   the site. `/version.txt` shows the live site commit.
-- **The retired home-server's CPU predated x86-64-v2** (no SSE4.2; Core 2 class), and the VPS and the
-  home-vps1 VM don't. Native code built for v2
-  crashed there although CI (newer runners) passes: sharp's prebuilt binaries did on 26 Oct 2026
-  (SCRUM-66), so integrations uses Alpine's libvips tools instead. Check any new native dependency
-  or base image against this. integrations' container test runs the image under QEMU
-  `-cpu Penryn` to catch it; QEMU's `qemu64` model is too old even for Node, so use Penryn.
+- **The old-CPU check is retired (SCRUM-110, 11 Dec 2026).** The retired home-server's CPU predated
+  x86-64-v2 (sharp crashed there on 26 Oct 2026, SCRUM-66, hence Alpine's libvips tools), so
+  integrations' container test ran the image under QEMU `-cpu Penryn`. home-server's stack is stopped,
+  home-vps1 is arm64 and the VPS is a current amd64 CPU, so the test and its row are gone. New native
+  dependencies still need checking on amd64 and arm64.
 - **Blog editor (SCRUM-34):** Keystatic, staging only, Tailscale only:
   `https://home-vps1.tail8bc7ae.ts.net:8444/keystatic` → Tailscale Serve → the gateway's
   second listener (`:8081`, published on `127.0.0.1:8101` only) → `editor:4321`. The LAN

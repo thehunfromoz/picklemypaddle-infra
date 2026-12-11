@@ -231,7 +231,9 @@ sit in the `orders` profile, and the gateway answers `/api/*` with 503 while `PM
   from one tag (input `platforms`, default amd64 only), so the amd64 VPS and an arm64 staging host
   (the staging VM, which replaced home-server) pull the same `:staging` or release tag.
   A repo opts in with `platforms`, plus `extra-image-builds` for its extra images. The amd64 image
-  is still the one tested and scanned. See `docs/working-with-claude.md`, "CI and releases".
+  is still the one tested; Trivy scans it and the arm64 variant (SCRUM-110). GHCR keeps `:staging`,
+  the newest 20 `:<commit>` tags, every `v*` tag and the per-platform parts they use; untagged
+  versions nothing uses are deleted once over 24 hours old (SCRUM-110). See `docs/working-with-claude.md`, "CI and releases".
 - **Shared workflows** live in this repo (`.github/workflows/`) and the other repos call them
   `@main`.
 - A cloud session cannot create tags or releases, change repo settings or rulesets, or delete
@@ -284,7 +286,7 @@ Names only; never the values.
 
 | When | What |
 | --- | --- |
-| 17 Dec 2026 | Site `.trivyignore` expires: remove it once a fixed Caddy base image is out, or re-review |
+| Before the first production release (expiry 31 Mar 2027) | Site `.trivyignore` (five Caddy base-image findings, accepted for staging on 11 Dec 2026): decide with Attila, or remove it once a fixed Caddy base image is out |
 | One week after production's first HTTPS | Raise HSTS from one day to one year ([runbook](../runbooks/production-ovh-vps.md)) |
 | Monthly | Re-run production `install.sh` to pick up Caddy updates |
 | End of Nov 2026 | ABN, then register `picklemypaddle.com.au` and redirect it. Put the ABN in `BUSINESS_ABN` (both hosts' integrations settings). Register the business name "PickleMyPaddle" with ASIC (it is the seller's name on receipts, SCRUM-84; `BUSINESS_NAME` if it ends up different) |
