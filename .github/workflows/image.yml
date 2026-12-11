@@ -370,7 +370,8 @@ jobs:
           # 2. untagged versions (a multi-platform image's per-platform parts, or images whose tags
           #    moved on) that no remaining tagged image lists, and that are over 24 hours old, so a run
           #    publishing at the same moment is never hit. Fails closed: if any tagged image can't be
-          #    read, no untagged version of that package is deleted.
+          #    read, nothing of that package is deleted. A SHA version that :staging or a release lists
+          #    is never deleted (step 1 once broke v0.1.0 that way).
           import datetime, json, os, re, subprocess
 
           owner = os.environ["GITHUB_REPOSITORY_OWNER"]
@@ -418,17 +419,22 @@ jobs:
                   say("warning", "prune", f"could not list {pkg}: nothing pruned")
                   continue
               tagged = [v for v in versions if tags(v)]
-              sha_only = sorted((v for v in tagged if all(sha.match(t) for t in tags(v))), key=created, reverse=True)
-              gone = {v["id"] for v in sha_only[keep:] if delete(pkg, v, f"older than the newest {keep} SHA tags")}
               try:
-                  used = set()
+                  # What each tagged image lists. A release re-tag of a single-platform image is an index
+                  # whose part is the commit's own version, so a SHA-only version can still be in use.
+                  parts = {}
                   for v in tagged:
-                      if v["id"] not in gone:
-                          raw = json.loads(run("docker", "buildx", "imagetools", "inspect", "--raw", f"{remote}@{v['name']}"))
-                          used.update(m["digest"] for m in raw.get("manifests", []))
+                      raw = json.loads(run("docker", "buildx", "imagetools", "inspect", "--raw", f"{remote}@{v['name']}"))
+                      parts[v["id"]] = {m["digest"] for m in raw.get("manifests", [])}
               except (subprocess.CalledProcessError, ValueError, KeyError, TypeError):
-                  say("warning", "prune", f"could not read every tagged {pkg} image: no untagged version deleted")
+                  say("warning", "prune", f"could not read every tagged {pkg} image: nothing pruned")
                   continue
+              sha_only = sorted((v for v in tagged if all(sha.match(t) for t in tags(v))), key=created, reverse=True)
+              ids = {v["id"] for v in sha_only}
+              # Never delete what :staging or a release lists (v0.1.0 lost its image this way before 11 Dec 2026).
+              held = set().union(*(parts[v["id"]] for v in tagged if v["id"] not in ids))
+              gone = {v["id"] for v in sha_only[keep:] if v["name"] not in held and delete(pkg, v, f"older than the newest {keep} SHA tags")}
+              used = set().union(*(parts[v["id"]] for v in tagged if v["id"] not in gone))
               for v in versions:
                   if not tags(v) and v["name"] not in used and created(v) < cutoff:
                       delete(pkg, v, "untagged, no tagged image uses it, over 24 hours old")

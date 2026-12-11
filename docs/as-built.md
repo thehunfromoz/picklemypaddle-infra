@@ -226,7 +226,9 @@ sit in the `orders` profile, and the gateway answers `/api/*` with 503 while `PM
   `vX.Y.Z` GitHub Release re-tags the same image without rebuilding. The GHCR packages for the site,
   its smoke tests, the blog editor (`picklemypaddle-site-editor`: staging only, never released) and
   the integrations service are public. The only release so far is `v0.1.0`, a
-  "staging test" prerelease from 8 Oct.
+  "staging test" prerelease from 8 Oct. It no longer pulls (found 11 Dec 2026): its index lists the 8 Oct
+  commit's amd64 image, which the old prune deleted once 20 newer commits were tagged. The prune now
+  keeps what a release lists (SCRUM-110); the next release must be cut again from a current commit.
 - **Multi-platform images (SCRUM-107):** the shared `image.yml` can publish linux/amd64 + linux/arm64
   from one tag (input `platforms`, default amd64 only), so the amd64 VPS and an arm64 staging host
   (the staging VM, which replaced home-server) pull the same `:staging` or release tag.
