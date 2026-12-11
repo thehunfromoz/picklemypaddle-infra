@@ -130,6 +130,10 @@ UAT → next batch.**
 - **Copy:** Claude drafts, Attila approves on staging. Unknown facts are written
   `[To confirm: …]`; `pnpm check:placeholders` blocks releases while any remain, and
   visitors never see placeholders (sections stay hidden instead).
+- **Prompts for a new session (decided 11 Dec 2026):** when Attila asks for a prompt, Claude saves it as a file in
+  `~/Projects/picklemypaddle/prompts/`, numbered and named for its work (`02-club-page-photo-hint-cleanup.txt`,
+  after `01-complete-documentation.txt`), and says where it is, unless he asks for it not to be saved. The chat
+  gets a short summary, not a second copy to paste.
 - **Keep token use modest:** check CI once rather than polling in long loops; request only
   the Jira fields needed.
 - **A green tick isn't proof.** Check that a test actually ran (annotations, the published
