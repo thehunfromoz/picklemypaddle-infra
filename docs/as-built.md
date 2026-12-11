@@ -231,7 +231,9 @@ sit in the `orders` profile, and the gateway answers `/api/*` with 503 while `PM
   from one tag (input `platforms`, default amd64 only), so the amd64 VPS and an arm64 staging host
   (the staging VM, which replaced home-server) pull the same `:staging` or release tag.
   A repo opts in with `platforms`, plus `extra-image-builds` for its extra images. The amd64 image
-  is still the one tested and scanned. See `docs/working-with-claude.md`, "CI and releases".
+  is still the one tested; Trivy scans it and the arm64 variant (SCRUM-110). GHCR keeps `:staging`,
+  the newest 20 `:<commit>` tags, every `v*` tag and the per-platform parts they use; untagged
+  versions nothing uses are deleted once over 24 hours old (SCRUM-110). See `docs/working-with-claude.md`, "CI and releases".
 - **Shared workflows** live in this repo (`.github/workflows/`) and the other repos call them
   `@main`.
 - A cloud session cannot create tags or releases, change repo settings or rulesets, or delete

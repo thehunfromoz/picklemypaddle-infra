@@ -23,7 +23,8 @@
 #           picklemypaddle-site-smoke:test=tests/smoke/Dockerfile
 #           picklemypaddle-site-editor:test=Dockerfile.editor
 #         extra-build-args-script: ci/extra-build-args.sh   # optional, prints "<local-tag> ARG=value" lines
-# The amd64 image is still the one the container tests run against and Trivy scans. With more than
+# The amd64 image is still the one the container tests run against. Trivy scans it, and (SCRUM-110)
+# the arm64 variant too whenever linux/arm64 is listed, before anything is pushed. With more than
 # one platform, EVERY platform is also built on every run (pull requests too, without pushing), and
 # a merge to main publishes the main and extra images as multi-platform images, then checks that
 # each platform can be read back from GHCR. Extra images are rebuilt from their Dockerfile for
@@ -32,7 +33,10 @@
 # Every PR: build -> the repo's container tests -> Trivy (HIGH/CRITICAL fail).
 # Merge to main: also publish ghcr.io/<owner>/<repo>:staging and :<sha> (extra images
 # first, so they exist before home-vps1 sees the new :staging), then prune old
-# SHA tags (keeps the newest `keep-sha-tags`; never touches :staging or version tags).
+# SHA tags (keeps the newest `keep-sha-tags`; never touches :staging or version tags) and, SCRUM-110,
+# untagged versions no tagged image uses that are over 24 hours old (fails closed: if any tagged
+# image can't be read, no untagged version of that package is deleted). `prune-dry-run: true` runs
+# the prune on a pull request too, listing what it would delete and deleting nothing.
 # Labels: revision (commit), created (build time), source (from the Dockerfile).
 name: Image
 
@@ -87,6 +91,12 @@ on:
       keep-sha-tags:
         type: number
         default: 20
+      prune-dry-run:
+        description: >-
+          Also run the prune on pull requests, deleting nothing: it lists what a merge to main would
+          delete (for testing a change to the prune from a branch ref, SCRUM-110).
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -150,6 +160,7 @@ jobs:
           fi
 
       - name: Scan image for vulnerabilities
+        id: scan
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ env.LOCAL }}
@@ -159,11 +170,48 @@ jobs:
           format: table
           output: trivy.txt
       - name: Report vulnerability findings
-        if: failure()
+        if: failure() && steps.scan.outcome == 'failure'
         run: |
           [ -f trivy.txt ] || exit 0
           out="$(grep -E 'CRITICAL|HIGH|Total:' trivy.txt | head -40)"
           echo "::error title=trivy::${out//$'\n'/%0A}"
+
+      # SCRUM-110: the arm64 variant of the main image, built with the same arguments and scanned
+      # the same way, before anything is pushed. The all-platform build below reuses its layers.
+      - name: Build the arm64 image for its scan (only when linux/arm64 is listed)
+        if: contains(inputs.platforms, 'linux/arm64')
+        env:
+          BUILD_ARGS: ${{ inputs.build-args }}
+          SHA: ${{ github.sha }}
+          CREATED: ${{ steps.meta.outputs.created }}
+        run: |
+          set -euo pipefail
+          trim() { local s="$1"; s="${s#"${s%%[![:space:]]*}"}"; s="${s%"${s##*[![:space:]]}"}"; printf '%s' "$s"; }
+          args=()
+          while IFS= read -r line; do
+            line="$(trim "$line")"
+            if [ -n "$line" ]; then args+=(--build-arg "$line"); fi
+          done <<<"GIT_SHA=$SHA"$'\n'"$BUILD_ARGS"
+          docker buildx build --provenance=false --platform linux/arm64 "${args[@]}" \
+            --label "org.opencontainers.image.revision=$SHA" --label "org.opencontainers.image.created=$CREATED" \
+            --cache-from type=local,src=/tmp/buildx-cache -o type=oci,dest=/tmp/arm64-image.tar .
+      - name: Scan the arm64 image for vulnerabilities
+        id: scan-arm64
+        if: contains(inputs.platforms, 'linux/arm64')
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          input: /tmp/arm64-image.tar
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
+          format: table
+          output: trivy-arm64.txt
+      - name: Report arm64 vulnerability findings
+        if: failure() && steps.scan-arm64.outcome == 'failure'
+        run: |
+          [ -f trivy-arm64.txt ] || exit 0
+          out="$(grep -E 'CRITICAL|HIGH|Total:' trivy-arm64.txt | head -40)"
+          echo "::error title=trivy (arm64)::${out//$'\n'/%0A}"
 
       - name: Log in to GHCR
         if: env.PUBLISH == 'true'
@@ -303,28 +351,83 @@ jobs:
           docker tag "$LOCAL" "$REMOTE:$SHA"; docker push -q "$REMOTE:$SHA"
           docker tag "$LOCAL" "$REMOTE:staging"; docker push -q "$REMOTE:staging"
 
-      - name: Prune old SHA tags (keep newest ${{ inputs.keep-sha-tags }})
-        if: env.PUBLISH == 'true'
+      - name: Prune old SHA tags (keep newest ${{ inputs.keep-sha-tags }}) and unused untagged versions
+        if: env.PUBLISH == 'true' || inputs.prune-dry-run
         continue-on-error: true
+        shell: python
         env:
           GH_TOKEN: ${{ github.token }}
           EXTRA: |
             ${{ inputs.extra-images }}
             ${{ inputs.staging-extra-images }}
           KEEP: ${{ inputs.keep-sha-tags }}
+          DRY_RUN: ${{ env.PUBLISH == 'true' && 'false' || 'true' }}
         run: |
-          owner="${GITHUB_REPOSITORY_OWNER}"
-          pkgs="${REMOTE##*/}"
-          while IFS='=' read -r _ remote; do remote="${remote//[[:space:]]/}"; [ -n "$remote" ] && pkgs="$pkgs ${remote##*/}"; done <<<"$EXTRA"
-          for pkg in $pkgs; do
-            # Versions whose tags are ONLY 40-hex commit SHAs (never :staging, vX.Y.Z or untagged),
-            # newest first; delete all but the newest $KEEP. (A multi-platform image is one tagged
-            # version plus untagged per-platform versions; only the tagged one is deleted here, so
-            # the small untagged ones are left behind. SCRUM-107 follow-up.)
-            gh api --paginate "/users/$owner/packages/container/$pkg/versions" \
-              --jq '.[] | select((.metadata.container.tags|length) > 0 and all(.metadata.container.tags[]; test("^[0-9a-f]{40}$"))) | "\(.created_at) \(.id)"' \
-              | sort -r | tail -n +"$((KEEP + 1))" | while read -r _ id; do
-                echo "::notice title=prune::deleting $pkg version $id"
-                gh api -X DELETE "/users/$owner/packages/container/$pkg/versions/$id" || echo "::warning::could not delete $pkg $id"
-              done
-          done
+          # SCRUM-110. Per package (the main image and every extra):
+          # 1. versions whose tags are ONLY 40-hex commit SHAs, all but the newest $KEEP (never
+          #    :staging, vX.Y.Z or untagged);
+          # 2. untagged versions (a multi-platform image's per-platform parts, or images whose tags
+          #    moved on) that no remaining tagged image lists, and that are over 24 hours old, so a run
+          #    publishing at the same moment is never hit. Fails closed: if any tagged image can't be
+          #    read, no untagged version of that package is deleted.
+          import datetime, json, os, re, subprocess
+
+          owner = os.environ["GITHUB_REPOSITORY_OWNER"]
+          keep = int(os.environ["KEEP"])
+          dry = os.environ.get("DRY_RUN") == "true"
+          cutoff = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=24)
+          sha = re.compile(r"^[0-9a-f]{40}$")
+          remotes = [os.environ["REMOTE"]]
+          for line in os.environ.get("EXTRA", "").splitlines():
+              dest = line.partition("=")[2].strip()
+              if dest:
+                  remotes.append(dest)
+
+          def say(kind, title, text):
+              print(f"::{kind} title={title}::{text}", flush=True)
+
+          def tags(v):
+              return v["metadata"]["container"]["tags"]
+
+          def created(v):
+              return datetime.datetime.fromisoformat(v["created_at"].replace("Z", "+00:00"))
+
+          def run(*cmd):
+              return subprocess.run(cmd, capture_output=True, text=True, check=True).stdout
+
+          def delete(pkg, v, why):
+              what = f"{pkg} {v['name']} ({','.join(tags(v)) or 'untagged'}): {why}"
+              if dry:
+                  say("notice", "prune (dry run)", f"would delete {what}")
+                  return True
+              say("notice", "prune", f"deleting {what}")
+              try:
+                  run("gh", "api", "-X", "DELETE", f"/users/{owner}/packages/container/{pkg}/versions/{v['id']}")
+                  return True
+              except subprocess.CalledProcessError:
+                  say("warning", "prune", f"could not delete {pkg} version {v['id']}")
+                  return False
+
+          for remote in remotes:
+              pkg = remote.rsplit("/", 1)[1]
+              try:
+                  out = run("gh", "api", "--paginate", f"/users/{owner}/packages/container/{pkg}/versions", "--jq", ".[]")
+                  versions = [json.loads(l) for l in out.splitlines() if l.strip()]
+              except (subprocess.CalledProcessError, ValueError):
+                  say("warning", "prune", f"could not list {pkg}: nothing pruned")
+                  continue
+              tagged = [v for v in versions if tags(v)]
+              sha_only = sorted((v for v in tagged if all(sha.match(t) for t in tags(v))), key=created, reverse=True)
+              gone = {v["id"] for v in sha_only[keep:] if delete(pkg, v, f"older than the newest {keep} SHA tags")}
+              try:
+                  used = set()
+                  for v in tagged:
+                      if v["id"] not in gone:
+                          raw = json.loads(run("docker", "buildx", "imagetools", "inspect", "--raw", f"{remote}@{v['name']}"))
+                          used.update(m["digest"] for m in raw.get("manifests", []))
+              except (subprocess.CalledProcessError, ValueError, KeyError, TypeError):
+                  say("warning", "prune", f"could not read every tagged {pkg} image: no untagged version deleted")
+                  continue
+              for v in versions:
+                  if not tags(v) and v["name"] not in used and created(v) < cutoff:
+                      delete(pkg, v, "untagged, no tagged image uses it, over 24 hours old")

@@ -24,7 +24,8 @@ Planned contents (built under SCRUM-15/16/17/18):
   - `secret-scan.yml`: gitleaks over the full history.
   - `image.yml`: build the Docker image, run the repo's container tests, Trivy scan. On merge to
     `main` it publishes `:staging` and `:<commit>` with revision and build-date labels, then prunes
-    old commit tags (keeps 20; never `:staging` or version tags).
+    old commit tags (keeps 20; never `:staging` or version tags) and untagged versions no tagged image
+    uses (over 24 hours old). With linux/arm64 in `platforms`, the arm64 variant is Trivy-scanned too.
   - `release.yml`: on a `vX.Y.Z` git tag, points `:vX.Y.Z` at the image already built for that
     commit. Nothing is rebuilt, and a commit that never went through `main` can't be released.
 

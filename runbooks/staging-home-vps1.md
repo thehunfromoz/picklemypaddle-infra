@@ -118,7 +118,7 @@ UTM is a normal app, so the VM starts only after you log in to the Mac Studio:
    so only one host posts results, polls Stripe and sends test emails.
 3. The follow-up PR (SCRUM-110) renamed home-server to home-vps1 in the scripts, docs and the
    commit-status name (`staging/home-server` → `staging/home-vps1`). The Penryn CPU test in
-   integrations is retired separately. The status name isn't a required check on any repo, so the
+   integrations was retired separately (SCRUM-110, 11 Dec 2026). The status name isn't a required check on any repo, so the
    rename blocks no merge. Commits deployed to home-server earlier keep their old `staging/home-server`
    status; new ones post `staging/home-vps1`.
 
