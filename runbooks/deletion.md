@@ -65,7 +65,8 @@ search their address, and contact Resend support to ask for deletion of those me
 
 **We create no Stripe customers**, so there is no customer object to delete. Each Checkout payment
 carries only the email (an order's customer, or a club's billing email for a club invoice), the
-reference or invoice number, the amount and the line items; the card details are typed on
+reference or invoice number (and our internal order id, not personal data), the amount and the
+line items (a discount code shows in a line's name); the card details are typed on
 Stripe's page. Integrations `tests/payments-paperwork.test.ts` fails if a Checkout Session ever
 sets `customer` or `customer_creation`. Stripe keeps each payment as its own record, which it must
 for its legal duties, and we can't delete it from Stripe while it is a payment record. Our
