@@ -2,7 +2,7 @@
 
 The integrations service deletes order data by itself (daily retention job) and on request (admin
 → Retention → Erase a customer). This runbook covers what the service can't reach: the business
-Gmail mailbox, Resend's email log, and (once SCRUM-9 is built) Stripe. It also covers backups.
+Gmail mailbox, Resend's email log, and Stripe. It also covers backups.
 
 Retention rules, in short (the privacy policy, "How long we keep it"):
 
@@ -61,13 +61,26 @@ by itself, on every plan (checked 30 Oct 2026: [Resend's quotas and limits](http
 Nothing to do unless the customer wants it gone sooner: then in the Resend dashboard, **Emails**,
 search their address, and contact Resend support to ask for deletion of those messages.
 
-### 4. Stripe (SCRUM-82)
+### 4. Stripe (SCRUM-82, SCRUM-87)
 
-We create no Stripe customers: each Checkout payment carries the customer's email and the card
-details they typed on Stripe's page, which Stripe keeps as a payment record (it must, for its own
-legal duties). Our database keeps only the payment intent id, amount, fee and dates. Nothing to
-delete on our side; if the customer wants Stripe's copy gone, point them to Stripe's privacy
-centre, or ask Stripe support from the dashboard (Payments → the payment → its customer details).
+**We create no Stripe customers**, so there is no customer object to delete. Each Checkout payment
+carries only the email (an order's customer, or a club's billing email for a club invoice), the
+reference or invoice number, the amount and the line items; the card details are typed on
+Stripe's page. Integrations `tests/payments-paperwork.test.ts` fails if a Checkout Session ever
+sets `customer` or `customer_creation`. Stripe keeps each payment as its own record, which it must
+for its legal duties, and we can't delete it from Stripe while it is a payment record. Our
+database keeps only the payment intent id, amount, fee and dates, and erasure leaves the receipts
+and credit notes as issued (5 years).
+
+Nothing to delete on our side. If the customer wants Stripe's copy gone:
+
+1. In the Stripe dashboard (live mode), **Payments**, search the customer's email address and note
+   each payment's id (`pi_…`); a club's card payments are under its billing email.
+2. Tell the customer Stripe decides what it must keep, and point them to Stripe's privacy centre
+   (stripe.com/privacy-center) to ask Stripe directly.
+3. If they'd rather we ask: contact Stripe support from the dashboard and ask for the data on those
+   payments to be deleted where Stripe isn't required to keep it [To confirm: the dashboard's
+   exact path to a data-deletion request, checked in the test dashboard during SCRUM-87's UAT].
 
 ### 5. Backups
 

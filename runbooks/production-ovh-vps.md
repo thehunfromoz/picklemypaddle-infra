@@ -213,6 +213,13 @@ Only once the sign-offs above are recorded in Jira. You'll need an integrations 
    `STRIPE_SECRET_KEY=rk_live_…` and `STRIPE_WEBHOOK_SECRET=whsec_…`. Production refuses to start
    with a test key, or with a key but no webhook secret. The events poller runs here too, as a
    backstop for a missed webhook.
+
+   **Business settings (SCRUM-81, 84, 85):** in the same file, `BUSINESS_ABN=<11 digits>`
+   (**required**: production refuses to start with a live Stripe key, or a GST date, without it),
+   `BUSINESS_NAME=` (empty = PickleMyPaddle; the seller on receipts), `BUSINESS_PAYID=<the PayID
+   clubs pay to>` (without it production refuses to issue a club invoice), and `GST_REGISTERED_FROM=`
+   (empty until registered; see [Switching GST on](#switching-gst-on-scrum-81-scrum-87)). None is a
+   secret, but they live with the other integrations settings.
 3. **The settings** in `/opt/picklemypaddle/production/.env`: `COMPOSE_PROFILES=orders`,
    `INTEGRATIONS_VERSION=vX.Y.Z`, and `PMP_ORDERS=open`.
 4. **Start the database and the service**, and check they answer from inside:
@@ -261,6 +268,23 @@ Only once the sign-offs above are recorded in Jira. You'll need an integrations 
 `update.sh` deploys site releases only. Until it learns integrations releases, a new one is
 deployed by changing `INTEGRATIONS_VERSION` and re-running step 4 (it migrates on start; if it
 doesn't turn healthy, set the previous version back and run step 4 again).
+
+### Switching GST on (SCRUM-81, SCRUM-87)
+
+Only after the accountant has confirmed the rule (the issue date decides), and with `BUSINESS_ABN`
+set. Do it **before** the first GST day:
+
+1. Staging first: the [staging runbook](staging-home-server.md) ("Prices and GST") has the same
+   setting and a trial run.
+2. Here: `sudo nano /etc/picklemypaddle/integrations.env`, set `GST_REGISTERED_FROM=YYYY-MM-DD` (the
+   first day GST applies), then run step 4 of [Switching orders on](#switching-orders-on) again,
+   which restarts integrations with it. Check:
+   `sudo docker compose -p pmp-production exec -T integrations printenv GST_REGISTERED_FROM`.
+3. The site: set the same date in `siteData.pricing.gstRegisteredFrom` and release it before that
+   day. The terms, FAQ and Pricing section show "Prices include GST." from that day by themselves,
+   the service's wording (`GET /api/pricing`).
+4. From that day new orders are GST-inclusive (the price stays A$60) and receipts become "Tax
+   invoice" with the ABN. Nothing issued earlier changes.
 
 ### Switching orders off again
 

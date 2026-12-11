@@ -375,7 +375,7 @@ then pull request and merge as above.
 Work orders from any of your tailnet devices, phone included, at
 **https://home-vps1.tail8bc7ae.ts.net:8445/admin**: review photos, move orders through their
 statuses (the customer's emails go out automatically), add notes, retry a failed email or HubSpot
-sync. On staging an Accepted order also has **Mark paid (test)**, standing in for Stripe.
+sync. Paid comes from Stripe only (SCRUM-82): pay a staging order with a Stripe test card.
 
 How it's kept private (the same shape as the editor):
 
