@@ -246,6 +246,11 @@ class Arm64ScanSteps(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("::error title=trivy (arm64)::Total: 1 (HIGH: 1, CRITICAL: 0)%0Alodash | CVE-2021-23337 | HIGH", r.stdout)
 
+    def test_the_arm64_build_gets_the_same_inputs_as_the_published_build(self):
+        arm, multi = step("Build the arm64 image for its scan")["env"], step("Build every platform")["env"]
+        for k in ("BUILD_ARGS", "SHA", "CREATED"):
+            self.assertEqual(arm[k], multi[k], k)
+
     def test_the_scan_reads_the_archive_with_the_amd64_settings(self):
         arm, amd = step("Scan the arm64 image")["with"], step("Scan image for vulnerabilities")["with"]
         self.assertEqual(arm["input"], "/tmp/arm64-image.tar")
@@ -285,11 +290,17 @@ for v in json.load(open(os.path.join(os.environ["FAKE_VERSIONS"], pkg + ".json")
 """
 
 # `docker` on PATH for the prune: `buildx imagetools inspect --raw <repo>@<digest>` answers the
-# children listed in $FAKE_INDEXES ({digest: [child digests]}); a digest in $FAKE_INSPECT_FAIL fails.
+# children listed in $FAKE_INDEXES ({digest: [child digests]}); a digest in $FAKE_INSPECT_FAIL fails,
+# and so does a digest asked for in a repository that doesn't hold it ($FAKE_VERSIONS/<pkg>.json).
 FAKE_DOCKER_INDEX = """#!/usr/bin/env python3
 import json, os, sys
-digest = sys.argv[-1].rsplit("@", 1)[1]
+repo, digest = sys.argv[-1].rsplit("@", 1)
 if digest in os.environ.get("FAKE_INSPECT_FAIL", "").split(","):
+    sys.exit(1)
+pkg = repo.rsplit("/", 1)[1]
+held = json.load(open(os.path.join(os.environ["FAKE_VERSIONS"], pkg + ".json")))
+if digest not in [v["name"] for v in held]:
+    print(f"{repo}@{digest}: not found", file=sys.stderr)
     sys.exit(1)
 children = json.loads(os.environ["FAKE_INDEXES"]).get(digest)
 print(json.dumps({"manifests": [{"digest": c} for c in children]} if children is not None else {"config": {}}))
@@ -398,6 +409,43 @@ class PruneStep(unittest.TestCase):
         r = self.run_prune(pk, idx, keep=1, extra=SMOKE + "\n" + EDITOR + "\n", list_fail="picklemypaddle-site-editor")
         self.assertIn(95, self.deleted_ids())
         self.assertIn("could not list picklemypaddle-site-editor: nothing pruned", r.stdout)
+
+    def test_extra_packages_are_read_in_their_own_repository(self):
+        pk, idx = self.site()
+        pk["picklemypaddle-site-smoke"] = [version(5, "sha256:s5", ["staging", sha_tag(5)]), version(51, "sha256:s51"), version(95, "sha256:sorphan")]
+        idx["sha256:s5"] = ["sha256:s51"]
+        r = self.run_prune(pk, idx, keep=1, extra=SMOKE + "\n")
+        self.assertNotIn("could not read", r.stdout)
+        self.assertIn(95, self.deleted_ids())
+        self.assertNotIn(51, self.deleted_ids())
+
+    def test_a_failure_on_the_first_package_does_not_stop_the_others(self):
+        pk, idx = self.site()
+        pk["picklemypaddle-site-smoke"] = [version(5, "sha256:s5", [sha_tag(5)]), version(95, "sha256:sorphan")]
+        r = self.run_prune(pk, idx, keep=1, extra=SMOKE + "\n", list_fail="picklemypaddle-site")
+        self.assertIn("could not list picklemypaddle-site: nothing pruned", r.stdout)
+        self.assertEqual(self.deleted_ids(), [95])
+        self.deleted.write_text("")
+        r = self.run_prune(pk, idx, keep=1, extra=SMOKE + "\n", inspect_fail="sha256:i1")
+        self.assertIn(95, self.deleted_ids())
+
+    def test_keeps_the_newest_sha_tags_whatever_order_github_lists_them_in(self):
+        pk, idx = self.site()
+        pk["picklemypaddle-site"] = list(reversed(pk["picklemypaddle-site"]))
+        self.run_prune(pk, idx, keep=1)
+        self.assertEqual(self.deleted_ids(), [4, 41, 42, 90])
+
+    def test_an_unreadable_answer_also_fails_closed(self):
+        pk, idx = self.site()
+        idx["sha256:i2"] = None  # answers {"config": {}}: fine, no children
+        r = self.run_prune(pk, idx, keep=1)
+        self.assertNotIn("could not read", r.stdout)
+        bad = self.bindir / "docker"
+        bad.write_text("#!/bin/sh\necho 'not json'\n")
+        self.deleted.write_text("")
+        r = self.run_prune(pk, idx, keep=1)
+        self.assertIn("no untagged version deleted", r.stdout)
+        self.assertEqual(self.deleted_ids(), [4])
 
     def test_runs_on_main_and_on_a_dry_run_only(self):
         s = step("Prune old SHA tags")
