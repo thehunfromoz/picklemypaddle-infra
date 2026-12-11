@@ -396,6 +396,13 @@ The shared order rules live in integrations `src/orders/rules.ts`; the site's
   dates; open sessions expired, code use released). A payment that arrives for a Lapsed or
   Withdrawn order is flagged (badge, `alert_payment` email), never applied; Attila **reinstates** it
   (admin, with a note; decided 2 Nov: Lapsed and Withdrawn) or refunds in Stripe.
+- **Payments paperwork (SCRUM-87, decided 11 Dec 2026):** we never create a Stripe customer (a test
+  guards both Checkout Sessions), so erasure has nothing to delete at Stripe. The GST sentence is never
+  typed into site copy: it is the service's `priceNote` (what `/api/pricing` says), copied into the site,
+  parity-tested and switched on the GST date in the browser (not fetched per view: orders are off in
+  production). A testimonial from a launch code is marked `incentive: "launch-free-regrit"` and gets a
+  footnote; the review form and emails never mention a reward. The ledger's privacy wording comes with
+  SCRUM-86.
 - Keys are **restricted**: Checkout Sessions Write; PaymentIntents, Charges, Balance, Events Read.
   Staging's is set with `install.sh --set-stripe-key` (never pasted into a chat). In tests Stripe is
   faked at the HTTP boundary (integrations `tests/helpers/fake-stripe.ts`); the admin e2e pays
