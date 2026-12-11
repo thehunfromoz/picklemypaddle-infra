@@ -231,10 +231,12 @@ Anything else on home-vps1 (secrets, Tailscale, other apps) is still Attila's.
   failures never failed a job). Failures surface as `::error` annotations. In infra CI the
   site smoke suite (`EXPECT_STAGING=1`, through the gateway) annotates its failing tests,
   which is the quickest way to see why home-vps1 rolled back.
-- **Site `.trivyignore` expires 17 Dec 2026** (SCRUM-38, SCRUM-60; extended week by week to 16 Nov, then renewed on 3 Dec). It accepts, for a limited
-  time, the four HIGH findings the 2 Dec scan found in the `caddy:2-alpine` base image (Go 1.27.3):
-  `CVE-2026-78661`, `CVE-2026-107494`, `CVE-2026-124709` and `CVE-2026-140044`. Remove it once a
-  Caddy image that scans clean is out (or Caddy is built in the site Dockerfile), or re-review the expiry with Attila.
+- **Site `.trivyignore` expires 31 Mar 2027** (SCRUM-38, SCRUM-60; extended week by week to 16 Nov, renewed on 3 Dec;
+  on 11 Dec Attila accepted all five while the site runs on staging only, to be decided **before the first production
+  release**, SCRUM-20). It accepts the HIGH findings in the `caddy:2-alpine` base image: `CVE-2026-78661`,
+  `CVE-2026-107494`, `CVE-2026-124709`, `CVE-2026-140044` (2 Dec scan) and `CVE-2026-116591` (klauspost/compress
+  1.20.1, 11 Dec scan). Remove it once a Caddy image that scans clean is out (or Caddy is built in the site
+  Dockerfile); a production release before 31 Mar 2027 reviews it with Attila first.
   The site's `caddy-base-check.yml` scans the base image every Monday 08:30 Sydney time
   (without the ignore file) and leaves a `caddy-base-clean` or `caddy-base-vulnerable`
   annotation on the run; when it says clean, delete the `.trivyignore` block and that workflow
