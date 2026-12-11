@@ -97,11 +97,10 @@ UAT → next batch.**
   - Anything that must be finished before go-live "blocks" SCRUM-11.
 - **Before marking anything Blocked or Done, verify it** (CI results, commit statuses,
   `version.txt`). Don't assume.
-- **Merging (from 4 Nov 2026; Attila merges by hand from 5 Nov 2026):** Claude Code's auto mode
-  classifier blocks `gh pr merge`, and Claude doesn't try to get round it, so **Attila merges every PR by
-  hand until that changes**. Claude does everything up to the merge and says "ready"; it then watches
-  staging. The rule below says when a PR is ready, and applies as written again if the block is lifted:
-  within an approved batch, **Claude merges its own PRs** (squash) when: the required checks are green and the new tests actually ran; the **pr-review-toolkit**
+- **Merging (from 4 Nov 2026):** from 5 Nov to 10 Dec Claude Code's auto mode classifier blocked
+  `gh pr merge` and Attila merged by hand. **From 11 Dec 2026 Claude merges again** (Attila: "happy for you
+  to merge PRs"); if a merge is ever blocked, Claude doesn't get round it but says which PRs are ready.
+  Within an approved batch, **Claude merges its own PRs** (squash) when: the required checks are green and the new tests actually ran; the **pr-review-toolkit**
   review (agents that didn't write the code) has checked the diff against the acceptance criteria and
   its findings are fixed or answered on the PR; and the branch is current with `main`. After merging,
   Claude watches `staging/home-vps1` and fixes forward or reverts (by PR, same rules) if it goes
