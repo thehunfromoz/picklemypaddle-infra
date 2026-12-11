@@ -395,13 +395,30 @@ class PruneStep(unittest.TestCase):
     def test_deletes_no_untagged_version_when_a_tagged_image_cannot_be_read(self):
         pk, idx = self.site()
         r = self.run_prune(pk, idx, keep=1, inspect_fail="sha256:i3")
-        self.assertEqual(self.deleted_ids(), [4], "the SHA prune still runs; untagged ones wait")
-        self.assertIn("no untagged version deleted", r.stdout)
+        self.assertEqual(self.deleted_ids(), [], "nothing at all: an unread image might list a SHA version")
+        self.assertIn("could not read every tagged picklemypaddle-site image: nothing pruned", r.stdout)
 
     def test_a_failed_sha_delete_keeps_that_images_parts(self):
         pk, idx = self.site()
         self.run_prune(pk, idx, keep=1, delete_fail="4")
         self.assertEqual(self.deleted_ids(), [90])
+
+    def test_never_deletes_a_sha_version_a_release_lists(self):
+        """A release re-tag of a single-platform image is an index whose one part is the commit's own
+        (SHA-only) version: v0.1.0 lost its image when that version fell out of the newest SHA tags."""
+        pk, idx = self.site()
+        pk["picklemypaddle-site"].append(version(5, "sha256:rel", ["v0.1.0"], "2026-10-08T00:00:00Z"))
+        idx["sha256:rel"] = ["sha256:i4"]  # v0.1.0 lists the old SHA image itself
+        self.run_prune(pk, idx, keep=1)
+        self.assertNotIn(4, self.deleted_ids())
+        self.assertNotIn(41, self.deleted_ids(), "and so its parts stay")
+        self.assertEqual(self.deleted_ids(), [90])
+
+    def test_never_deletes_a_sha_version_staging_lists(self):
+        pk, idx = self.site()
+        idx["sha256:i1"] = ["sha256:a1", "sha256:a2", "sha256:i4"]
+        self.run_prune(pk, idx, keep=1)
+        self.assertNotIn(4, self.deleted_ids())
 
     def test_dry_run_deletes_nothing_and_lists_what_it_would(self):
         pk, idx = self.site()
@@ -434,6 +451,7 @@ class PruneStep(unittest.TestCase):
         self.deleted.write_text("")
         r = self.run_prune(pk, idx, keep=1, extra=SMOKE + "\n", inspect_fail="sha256:i1")
         self.assertIn(95, self.deleted_ids())
+        self.assertNotIn(4, self.deleted_ids())
 
     def test_keeps_the_newest_sha_tags_whatever_order_github_lists_them_in(self):
         pk, idx = self.site()
@@ -450,8 +468,8 @@ class PruneStep(unittest.TestCase):
         bad.write_text("#!/bin/sh\necho 'not json'\n")
         self.deleted.write_text("")
         r = self.run_prune(pk, idx, keep=1)
-        self.assertIn("no untagged version deleted", r.stdout)
-        self.assertEqual(self.deleted_ids(), [4])
+        self.assertIn("nothing pruned", r.stdout)
+        self.assertEqual(self.deleted_ids(), [])
 
     def test_runs_on_main_and_on_a_dry_run_only(self):
         s = step("Prune old SHA tags")

@@ -221,9 +221,10 @@ Anything else on home-vps1 (secrets, Tailscale, other apps) is still Attila's.
   repo root); build arguments that aren't fixed come from `extra-build-args-script`, which prints
   `<local-tag> ARG=value` lines. Extras are rebuilt from their Dockerfile for the published
   platforms. Release re-tagging (`imagetools create`) already copes with multi-platform images.
-  Pruning (SCRUM-110) deletes SHA-only versions beyond the newest 20, then untagged versions that no
-  remaining tagged image (`:staging`, kept SHAs, `v*`) lists and that are over 24 hours old; if any
-  tagged image can't be read it deletes no untagged version of that package. `prune-dry-run: true` on a
+  Pruning (SCRUM-110) deletes SHA-only versions beyond the newest 20, except one that `:staging` or a
+  release lists (a release re-tag of a single-platform image is an index around the commit's own
+  version: `v0.1.0` lost its image that way), then untagged versions that no remaining tagged image
+  lists and that are over 24 hours old; if any tagged image can't be read it deletes nothing of that package. `prune-dry-run: true` on a
   caller runs it on a pull request, deleting nothing (how to test a prune change from a branch ref).
   Tests: `tests/image_multiarch_test.py`, which runs the workflow's own shell and Python against a
   fake `docker` and `gh`.
