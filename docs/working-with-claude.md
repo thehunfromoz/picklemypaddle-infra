@@ -214,7 +214,7 @@ Anything else on home-vps1 (secrets, Tailscale, other apps) is still Attila's.
 - **Multi-platform images (SCRUM-107).** `image.yml` takes `platforms` (default `linux/amd64`, so a
   caller that doesn't opt in sees no change). With `linux/amd64,linux/arm64`: the amd64 image is
   still the one the container test runs against; Trivy scans it and, before anything is pushed, the
-  arm64 variant too (built with the same arguments, exported as an archive; SCRUM-110); every platform is also built on
+  arm64 variant too (built with the same arguments, exported as a docker archive, which Trivy's `--input` reads; BuildKit's OCI tarball it can't; SCRUM-110); every platform is also built on
   every run (pull requests too, nothing pushed); a merge to `main` publishes the main and extra
   images as multi-platform images (extras first) and fails unless each platform reads back from
   GHCR. Every extra image needs a `local-tag=Dockerfile` line in `extra-image-builds` (context is the

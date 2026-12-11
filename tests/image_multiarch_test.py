@@ -229,7 +229,7 @@ class Arm64ScanSteps(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         [call] = self.builds()
         self.assertEqual(call[call.index("--platform") + 1], "linux/arm64")
-        self.assertEqual(call[call.index("-o") + 1], "type=oci,dest=/tmp/arm64-image.tar")
+        self.assertEqual(call[call.index("-o") + 1], "type=docker,dest=/tmp/arm64-image.tar")  # Trivy --input reads a docker archive, not an OCI tarball
         self.assertNotIn("--push", call)
 
     def test_the_scanned_arm64_image_has_the_same_build_arguments_as_the_published_one(self):
@@ -250,6 +250,12 @@ class Arm64ScanSteps(unittest.TestCase):
         arm, multi = step("Build the arm64 image for its scan")["env"], step("Build every platform")["env"]
         for k in ("BUILD_ARGS", "SHA", "CREATED"):
             self.assertEqual(arm[k], multi[k], k)
+
+    def test_a_scan_that_did_not_run_is_reported_too(self):
+        for name, title in (("Report arm64 vulnerability findings", "trivy (arm64)"), ("Report vulnerability findings", "trivy")):
+            r = self.run_block(step(name)["run"])
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn(f"::error title={title}::the scan did not run", r.stdout)
 
     def test_the_scan_reads_the_archive_with_the_amd64_settings(self):
         arm, amd = step("Scan the arm64 image")["with"], step("Scan image for vulnerabilities")["with"]

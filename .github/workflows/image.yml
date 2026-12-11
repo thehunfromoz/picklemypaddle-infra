@@ -172,12 +172,13 @@ jobs:
       - name: Report vulnerability findings
         if: failure() && steps.scan.outcome == 'failure'
         run: |
-          [ -f trivy.txt ] || exit 0
+          if [ ! -f trivy.txt ]; then echo "::error title=trivy::the scan did not run: see the step's log"; exit 0; fi
           out="$(grep -E 'CRITICAL|HIGH|Total:' trivy.txt | head -40)"
           echo "::error title=trivy::${out//$'\n'/%0A}"
 
       # SCRUM-110: the arm64 variant of the main image, built with the same arguments and scanned
-      # the same way, before anything is pushed. The all-platform build below reuses its layers.
+      # the same way, before anything is pushed. A docker archive (with manifest.json): Trivy's --input
+      # can't read BuildKit's OCI tarball. The all-platform build below reuses its layers.
       - name: Build the arm64 image for its scan (only when linux/arm64 is listed)
         if: contains(inputs.platforms, 'linux/arm64')
         env:
@@ -194,7 +195,7 @@ jobs:
           done <<<"GIT_SHA=$SHA"$'\n'"$BUILD_ARGS"
           docker buildx build --provenance=false --platform linux/arm64 "${args[@]}" \
             --label "org.opencontainers.image.revision=$SHA" --label "org.opencontainers.image.created=$CREATED" \
-            --cache-from type=local,src=/tmp/buildx-cache -o type=oci,dest=/tmp/arm64-image.tar .
+            --cache-from type=local,src=/tmp/buildx-cache -o type=docker,dest=/tmp/arm64-image.tar .
       - name: Scan the arm64 image for vulnerabilities
         id: scan-arm64
         if: contains(inputs.platforms, 'linux/arm64')
@@ -209,7 +210,7 @@ jobs:
       - name: Report arm64 vulnerability findings
         if: failure() && steps.scan-arm64.outcome == 'failure'
         run: |
-          [ -f trivy-arm64.txt ] || exit 0
+          if [ ! -f trivy-arm64.txt ]; then echo "::error title=trivy (arm64)::the scan did not run: see the step's log"; exit 0; fi
           out="$(grep -E 'CRITICAL|HIGH|Total:' trivy-arm64.txt | head -40)"
           echo "::error title=trivy (arm64)::${out//$'\n'/%0A}"
 
