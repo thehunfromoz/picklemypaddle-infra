@@ -123,7 +123,7 @@ UAT → next batch.**
 - **A PR that has fallen behind `main`** can be brought up to date without a local rebase:
   `gh api -X PUT repos/<owner>/<repo>/pulls/<n>/update-branch -f expected_head_sha=<sha>`
   (it adds a merge commit and re-runs the checks; done on site #38, SCRUM-59).
-- **Commits** are authored `Attila Madarasz <attila.madarasz@mac.com>` and end with the
+- **Commits** are authored as Attila (the name and email in each clone's git config) and end with the
   session's `Co-Authored-By` / `Claude-Session` lines. PR descriptions end with the
   "Generated with Claude Code" line and the session link.
 - **Copy:** Claude drafts, Attila approves on staging. Unknown facts are written
@@ -259,7 +259,7 @@ Anything else on home-vps1 (secrets, Tailscale, other apps) is still Attila's.
   its own PRs when `main` moves, so don't edit its branches; a PR that conflicts after a
   sibling merges fixes itself within a minute or two.
 
-## Staging (home-vps1, 192.168.1.24, Ubuntu)
+## Staging (home-vps1, Ubuntu)
 
 - http://home-vps1:8088: the gateway routes `/api/*` to integrations, everything else to
   the site. `/version.txt` shows the live site commit.
