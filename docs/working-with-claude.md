@@ -401,8 +401,13 @@ The shared order rules live in integrations `src/orders/rules.ts`; the site's
   typed into site copy: it is the service's `priceNote` (what `/api/pricing` says), copied into the site,
   parity-tested and switched on the GST date in the browser (not fetched per view: orders are off in
   production). A testimonial from a launch code is marked `incentive: "launch-free-regrit"` and gets a
-  footnote; the review form and emails never mention a reward. The ledger's privacy wording comes with
-  SCRUM-86.
+  footnote; the review form and emails never mention a reward.
+- **Ledger (SCRUM-86, decided 14 Dec 2026):** cash basis; entries are never edited, only reversed, dated
+  the day of the reversal. Automatic entries are derived from the payment records, so money code doesn't
+  know the ledger exists. No personal names (order reference or club name), so erasure leaves it; kept at
+  least 5 years, and the privacy policy says so. Files: `ledger`, `summary` and `payouts` CSVs per
+  financial year (columns in integrations README). How the accountant wants card sales, fees and
+  categories treated is [To confirm: the accountant's answers, SCRUM-91].
 - Keys are **restricted**: Checkout Sessions Write; PaymentIntents, Charges, Balance, Events Read.
   Staging's is set with `install.sh --set-stripe-key` (never pasted into a chat). In tests Stripe is
   faked at the HTTP boundary (integrations `tests/helpers/fake-stripe.ts`); the admin e2e pays
