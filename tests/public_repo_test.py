@@ -4,7 +4,7 @@ Decided 11 Dec 2026 (Attila: "keep all of that type of thing private the best wa
 
 - IPv4: only loopback, 0.0.0.0 and the documentation ranges (192.0.2.0/24, 198.51.100.0/24,
   203.0.113.0/24, RFC 5737) may appear. LAN (10/8, 172.16/12, 192.168/16), Tailscale (100.64/10) and
-  any other real address fail. Version numbers like 1.2.3.4 in tests are allowed only on the
+  any other real address fail. Version-like numbers in tests are allowed only on the
   ALLOWED_LINES below.
 - Email: only the business's role addresses (@picklemypaddle.com), example domains and GitHub's
   noreply addresses.
@@ -68,16 +68,19 @@ class PublicRepoTest(unittest.TestCase):
         self.assertEqual(private_details(tracked_text_files()), [])
 
     def test_it_finds_each_kind(self):
-        sample = [('x.md', 'LAN 192.168.1.24\nwork 10.0.0.5\ntailnet 100.101.102.103\npublic 8.8.8.8\n'
-                           'me person@mac.com\nok 127.0.0.1 0.0.0.0 192.0.2.1 sales@picklemypaddle.com you@example.com\n')]
+        # Invented, and joined at run time so this file passes its own check.
+        lan, work, tailnet, public = ('.'.join(p) for p in (
+            ('192', '168', '77', '250'), ('10', '99', '99', '99'), ('100', '127', '255', '1'), ('9', '9', '9', '9')))
+        personal = 'person' + '@' + 'mac.com'
+        sample = [('x.md', f'LAN {lan}\nwork {work}\ntailnet {tailnet}\npublic {public}\n'
+                           f'me {personal}\nok 127.0.0.1 0.0.0.0 192.0.2.1 sales@picklemypaddle.com you@example.com\n')]
         self.assertEqual(private_details(sample), [
-            'x.md:1: IP address 192.168.1.24',
-            'x.md:2: IP address 10.0.0.5',
-            'x.md:3: IP address 100.101.102.103',
-            'x.md:4: IP address 8.8.8.8',
-            'x.md:5: email address person@mac.com',
+            f'x.md:1: IP address {lan}',
+            f'x.md:2: IP address {work}',
+            f'x.md:3: IP address {tailnet}',
+            f'x.md:4: IP address {public}',
+            f'x.md:5: email address {personal}',
         ])
-
 
 if __name__ == '__main__':
     unittest.main()
