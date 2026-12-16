@@ -186,8 +186,9 @@ ping -c1 home-server
   or Tailscale MagicDNS (a `100.x` address). Staging listens on all of these.
 - **If it doesn't answer**, add a hosts entry on the Mac:
   ```bash
-  echo "192.168.1.24  home-server" | sudo tee -a /etc/hosts
+  echo "<its LAN address>  home-server" | sudo tee -a /etc/hosts
   ```
+  Its LAN address is on the router's device list (it is never written in this public repo).
 
 ## Club demos over Tailscale (SCRUM-38)
 

@@ -68,7 +68,8 @@ only the link.)
   in to your computer" saves doing this each time.
 
 Commits keep the existing convention (authored as you, with Claude's co-author lines): in each
-clone, `git config user.name "Attila Madarasz"` and `git config user.email attila.madarasz@mac.com`.
+clone, `git config user.name "<your name>"` and `git config user.email <your email>` (the same as your
+other commits; not written here, as this repo is public).
 
 Start it **from the project folder**: `cd ~/Projects/picklemypaddle && claude`, and sign in with
 your Claude account when it asks.
