@@ -122,6 +122,9 @@ those permissions. Nothing else on home-server, and nothing in any repo, holds t
   without an allow-list.** Everything else is recorded as suppressed and never sent; subjects
   start `[TEST]`. Smoke-test orders send nothing. Status links in emails point at
   `STAGING_PUBLIC_URL` (the tailnet address once `--tailscale` has run).
+- **Ledger (SCRUM-86):** `LEDGER_EXPENSE_CATEGORIES` is optional (comma-separated expense categories;
+  unset, the service's built-in list). The ledger's "Check against Stripe" uses the Stripe key's
+  Balance: Read.
 - **Prices and GST (SCRUM-81):** `GST_REGISTERED_FROM` (empty = not registered) and
   `BUSINESS_ABN` (optional on staging). Neither is a secret, but they live here with the other
   integrations settings. **To try the GST switch on staging:** add `GST_REGISTERED_FROM=<today,
