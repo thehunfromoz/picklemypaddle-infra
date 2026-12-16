@@ -109,6 +109,9 @@
       "Bash(python3 -m json.tool *)",
       "Bash(bash ci/container-test.sh)",
       "Bash(npm view *)",
+      "Bash(pnpm vitest *)",
+      "Bash(npx vitest *)",
+      "Bash(npx tsc *)",
       "Bash(curl -s* localhost:*)",
       "Bash(curl -s* http://localhost:*)",
       "mcp__atlassian__getJiraIssue",
@@ -160,8 +163,38 @@
       "Bash(git -c *)",
       "Bash(git -C * -c *)",
       "Bash(git * --config-env*)",
-      "Bash(*/.env*)",
-      "Bash(* .env*)"
+      "Bash(*/.env)",
+      "Bash(*/.env *)",
+      "Bash(*/.env.local*)",
+      "Bash(* .env)",
+      "Bash(* .env *)",
+      "Bash(* .env.local*)",
+      "Edit(**/.claude/settings.json)",
+      "Edit(**/.claude/settings.local.json)"
     ]
+  },
+  "sandbox": {
+    "autoAllowBashIfSandboxed": true,
+    "allowUnsandboxedCommands": false,
+    "excludedCommands": ["docker *", "gh *", "ssh pmp-staging *"],
+    "network": {
+      "allowLocalBinding": true,
+      "allowedDomains": [
+        "localhost",
+        "127.0.0.1",
+        "github.com",
+        "api.github.com",
+        "codeload.github.com",
+        "*.githubusercontent.com",
+        "registry.npmjs.org",
+        "cdn.playwright.dev",
+        "playwright.download.prss.microsoft.com",
+        "home-vps1:8088"
+      ]
+    },
+    "filesystem": {
+      "allowRead": ["~/Library/Caches/ms-playwright", "~/Library/pnpm"],
+      "allowWrite": ["~/Library/pnpm"]
+    }
   }
 }

@@ -234,14 +234,29 @@ Atlassian: creating or editing issues and any Confluence write (refinement work 
 `executeWrite` and `executeDestructive`. The other connectors (Supabase, Postman, Figma, Google Drive,
 Swagger) aren't used in this project.
 
-Not yet enforced: Claude can edit `workspace/.claude/settings.json` itself (edits inside the project folder
-are allowed). The safeguard is process, the worktree rule above and your review of the PR. To make it
-enforced, deny `Edit` on that file and make permission PRs yourself.
+**Changed 16 Dec 2026** (leaving auto mode; `tests/workspace_settings_test.py` holds these):
 
-### Sandbox (evaluated 5 Nov 2026)
+- `Edit` is denied on `.claude/settings.json` and `.claude/settings.local.json`, so Claude can't edit what
+  limits it. A permission change is a PR that Attila asks for and merges. When one is merged, **Attila pulls
+  `main` in the infra clone himself**: inside the sandbox Claude's git can't write that file.
+- The two broad `.env` shell denies became narrower ones, so the committed `.env.example` templates can be
+  staged and committed. `.env` and `.env.local` stay denied.
+- `pnpm vitest`, `npx vitest` and `npx tsc` are allowed.
 
-Claude Code's macOS sandbox (Seatbelt, `/sandbox`) is off by default and has not been run live yet. From its
-documentation and this Mac:
+### Sandbox (configured 16 Dec 2026)
+
+`settings.json` holds the sandbox's configuration but **not** `"enabled"`: Attila turns it on with `/sandbox`
+(which saves to `.claude/settings.local.json`), and off the same way.
+
+- Retrying a blocked command outside the sandbox is off (`allowUnsandboxedCommands: false`).
+- `docker`, `gh` and `ssh pmp-staging` are excluded: they run outside it, under the permission rules only.
+- The network list has GitHub, npm, Playwright's download hosts, localhost and the staging site
+  (`home-vps1:8088`). **The staging admin is deliberately not on it**: Claude doesn't open it.
+- `~/Library` stays unreadable except Playwright's browsers and pnpm's folder.
+- Trial before relying on it: `pnpm install`, `pnpm test:e2e` (Chromium), `git push` of a scrum branch,
+  `docker version`, `ssh pmp-staging status`, `gh pr list`.
+
+Background, from the evaluation of 5 Nov 2026:
 
 - Seatbelt is available here (`sandbox-exec` exists). Docker's socket sits under `~/.docker/run`.
 - `docker`, `gh` (Go CLIs fail TLS inside it), plain `ssh` and git over SSH don't work inside it and must
@@ -254,12 +269,8 @@ documentation and this Mac:
 - What it adds: shell commands (python, pnpm, rm, cp, sed -i) are confined to the project folder, and
   sandboxed commands run without prompts, which would replace much of the allow list above.
 
-**Recommendation: for it, as a one-week trial, not yet in `settings.json`.** The confinement of file and
-network access is real value next to the permission list, and it would cut prompts. But Chromium under
-Playwright, pnpm installs and `git push` over HTTPS are unproven under it on this Mac, and a wrong exclusion
-list is silently unsandboxed. Trial: `/sandbox` with `excludedCommands` `docker *`, `gh *`, `ssh pmp-staging *`;
-then check `pnpm install`, `pnpm test:e2e` (Chromium), `git push` of a scrum branch, `docker version`,
-`ssh pmp-staging status` and `gh pr list`; commit the settings only when all six work.
+To turn it on: start Claude Code in the project folder, type `/sandbox`, choose **Sandbox commands, with
+auto-allow**. To turn it off: `/sandbox` → **No sandbox**.
 
 ## Kill switch
 
