@@ -18,7 +18,8 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-IPV4 = re.compile(r'(?<![\d.])(\d{1,3}(?:\.\d{1,3}){3})(?![\d.])')
+# A full stop on either side is punctuation; a full stop and a digit is another part of a longer number.
+IPV4 = re.compile(r'(?<!\d)(?<!\d\.)(\d{1,3}(?:\.\d{1,3}){3})(?!\.?\d)')
 EMAIL = re.compile(r'[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})')
 
 DOC_RANGES = [ipaddress.ip_network(n) for n in ('192.0.2.0/24', '198.51.100.0/24', '203.0.113.0/24')]
@@ -81,6 +82,15 @@ class PublicRepoTest(unittest.TestCase):
             f'x.md:4: IP address {public}',
             f'x.md:5: email address {personal}',
         ])
+
+    def test_it_finds_an_address_next_to_a_full_stop(self):
+        lan = '.'.join(('192', '168', '77', '250'))
+        for line in (f'The host is {lan}.', f'The host is {lan}. It runs Ubuntu.', f'wait...{lan}'):
+            with self.subTest(line=line):
+                self.assertEqual(private_details([('x.md', line)]), [f'x.md:1: IP address {lan}'])
+        # Five or more parts is a version number or similar, not an address.
+        self.assertEqual(private_details([('x.md', f'{lan}.5 and 5.{lan}')]), [])
+
 
 if __name__ == '__main__':
     unittest.main()
