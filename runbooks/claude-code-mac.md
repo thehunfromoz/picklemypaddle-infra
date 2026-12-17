@@ -250,12 +250,24 @@ Swagger) aren't used in this project.
 (which saves to `.claude/settings.local.json`), and off the same way.
 
 - Retrying a blocked command outside the sandbox is off (`allowUnsandboxedCommands: false`).
-- `docker`, `gh` and `ssh pmp-staging` are excluded: they run outside it, under the permission rules only.
+- `docker`, `gh`, `ssh pmp-staging` and the listed `git push … origin scrum-*` forms are excluded: they run
+  outside it, under the permission rules only. Pushes need this because git's credential helper is
+  `osxkeychain` and `~/Library` is denied.
+- An exclusion only matches when the command is run bare: `docker version; echo $?` stays sandboxed and fails.
+- **Local e2e doesn't run in the sandbox; CI runs it on every PR** (decided 17 Dec 2026). The allowed Unix
+  socket gets tsx and Playwright's web server going, but Seatbelt then denies Chromium's Mach service
+  registration (`bootstrap_check_in … Permission denied (1100)`). `pnpm test:e2e` is deliberately not
+  excluded: it runs code Claude can edit. To run it locally, Attila runs it in his own terminal.
+- Run pnpm from inside the repo (`cd <repo> && pnpm …`): with `pnpm -C <repo>` from another folder, corepack
+  tries to download pnpm.
+- git can't write `.git/config` in the sandbox, so creating a branch that sets upstream tracking errors;
+  `git worktree add --no-track` avoids it.
 - The network list has GitHub, npm, Playwright's download hosts, localhost and the staging site
   (`home-vps1:8088`). **The staging admin is deliberately not on it**: Claude doesn't open it.
 - `~/Library` stays unreadable except Playwright's browsers and pnpm's folder.
-- Trial before relying on it: `pnpm install`, `pnpm test:e2e` (Chromium), `git push` of a scrum branch,
-  `docker version`, `ssh pmp-staging status`, `gh pr list`.
+- Trialled 16–17 Dec 2026. Working: `pnpm install` (already up to date; a real download not tested),
+  `git push` of a scrum branch, `docker version`, `ssh pmp-staging status`, `gh pr list`. Not working:
+  `pnpm test:e2e`, as above.
 
 Background, from the evaluation of 5 Nov 2026:
 
