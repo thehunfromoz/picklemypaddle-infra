@@ -176,9 +176,10 @@
   "sandbox": {
     "autoAllowBashIfSandboxed": true,
     "allowUnsandboxedCommands": false,
-    "excludedCommands": ["docker *", "gh *", "ssh pmp-staging *"],
+    "excludedCommands": ["docker *", "gh *", "ssh pmp-staging *", "git push origin scrum-*", "git push -u origin scrum-*", "git push -q origin scrum-*", "git push -q -u origin scrum-*", "git push --force-with-lease origin scrum-*"],
     "network": {
       "allowLocalBinding": true,
+      "allowUnixSockets": ["/tmp/claude-501", "/private/tmp/claude-501"],
       "allowedDomains": [
         "localhost",
         "127.0.0.1",
