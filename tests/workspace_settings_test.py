@@ -40,8 +40,8 @@ class WorkspaceSettingsTest(unittest.TestCase):
     def test_no_retry_outside_the_sandbox(self):
         self.assertIs(SANDBOX.get('allowUnsandboxedCommands'), False)
 
-    def test_only_three_commands_run_outside_the_sandbox(self):
-        self.assertEqual(SANDBOX.get('excludedCommands'), ['docker *', 'gh *', 'ssh pmp-staging *'])
+    def test_only_the_agreed_commands_run_outside_the_sandbox(self):
+        self.assertEqual(SANDBOX.get('excludedCommands'), ['docker *', 'gh *', 'ssh pmp-staging *', 'git push origin scrum-*', 'git push -u origin scrum-*', 'git push -q origin scrum-*', 'git push -q -u origin scrum-*', 'git push --force-with-lease origin scrum-*'])
 
     def test_the_network_list_has_the_staging_site_and_not_the_admin(self):
         hosts = SANDBOX.get('network', {}).get('allowedDomains', [])
