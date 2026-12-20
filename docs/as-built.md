@@ -1,9 +1,11 @@
 # As built: where everything lives
 
 Jira: SCRUM-44 (first slice, written 20 Oct 2026). This records what exists today, so
-PickleMyPaddle can be rebuilt from nothing. Run-sheets and the disaster recovery plan come in
-later slices. Written from the SCRUM-19 status comments (14 and 15 Oct), the staging runbook and
-the repos, then checked with Attila item by item on 20 Oct 2026.
+PickleMyPaddle can be rebuilt from nothing. The jobs themselves are in the
+[run-sheets](../runbooks/run-sheets.md), how a change goes live in the
+[deployment guide](../runbooks/deployment-guide.md), and what to do when something breaks in the
+[disaster recovery plan](../runbooks/disaster-recovery.md). Written from the SCRUM-19 status comments
+(14 and 15 Oct), the staging runbook and the repos, then checked with Attila item by item on 20 Oct 2026.
 
 Rules for this file:
 
@@ -27,7 +29,7 @@ Rules for this file:
 | Code, CI, images | GitHub `thehunfromoz/*`, GHCR | Live |
 | Tickets | Jira `thehunfromoz.atlassian.net`, project SCRUM | Live |
 | Order database | Postgres 18 per stack, reachable only by integrations | Staging: live with SCRUM-64. Production: defined, off until orders are switched on |
-| Order backups | `/var/backups/picklemypaddle/<stack>` on each host, nightly, kept 30 days | Staging: timer installed by `install.sh`. Production: set up when orders open. Off-site copy: SCRUM-44 |
+| Order backups | `/var/backups/picklemypaddle/<stack>` on each host, nightly, kept 30 days | Staging: timer installed by `install.sh`. Production: set up when orders open. **No off-site copy, and no restore tried by a person** (accepted on 20 Dec 2026; SCRUM-135; [backup plan](../runbooks/disaster-recovery.md#backup-plan)) |
 | CRM and payments | HubSpot (test portal), Stripe (test mode) | HubSpot mirror live on staging (SCRUM-74); Stripe Checkout built (SCRUM-82): staging uses a test-mode restricted key and the events poller (no webhook); production's live key and webhook are made when orders are switched on |
 | Tailnet | Tailscale, tailnet `tail8bc7ae.ts.net`: home-vps1, the VPS (`pmp-prod`, tagged) and Attila's devices | Live; VPS joined 28 Oct 2026 (SCRUM-71) |
 | Claude Code | On the Mac Studio, project folder `~/Projects/picklemypaddle`; model `opusplan`, permissions and sandbox configuration in the workspace `settings.json` (infra `workspace/`); reaches home-vps1 as `pmp-claude` through `pmp-staging` only, **over the tailnet** (works only while Tailscale is up on the Mac; [runbook](../runbooks/claude-code-mac.md)) | Added by SCRUM-92 (4 Nov 2026); access on since 5 Nov 2026 |
@@ -48,7 +50,8 @@ Rules for this file:
 - **Backups:** OVH's standard automated backup is included and was confirmed to be stored
   on-shore. It runs **daily at 08:49 UTC** (about 19:49 in Sydney in summer time); the latest seen
   on 20 Oct was 19 Oct 08:49 UTC. How many copies OVH keeps was not recorded. No restore has been
-  tried yet (the dated restore test is part of SCRUM-44), and there is no copy outside OVH yet.
+  tried, and there is no copy outside OVH. That was accepted on 20 Dec 2026 until the drills are run
+  (SCRUM-135); the steps are in [run-sheet 6](../runbooks/run-sheets.md#6-back-up-and-restore-the-order-data).
 - **Why a VPS in Sydney:** Australian customers, and the privacy policy can say data is stored in
   Australia. It is not Public Cloud (hourly instances, dearer for the same size), web hosting
   (shared PHP, cannot run our Docker images) or a dedicated server (A$200+/month). The location is
@@ -63,7 +66,8 @@ Rules for this file:
 
 ## The VPS (hardening)
 
-Done by hand (SCRUM-19 status of 15 Oct); the rebuild run-sheet (later slice) will turn this into steps.
+Done by hand (SCRUM-19 status of 15 Oct); [run-sheet 1](../runbooks/run-sheets.md#1-build-a-new-vps-from-scratch)
+turns this into steps (never run as a drill).
 
 - User `ubuntu`, SSH by key only. An sshd drop-in `00-hardening.conf` turns off password logins and
   root login.
@@ -304,9 +308,15 @@ Names only; never the values.
 | 1 Oct 2027 | GitHub status token "home-server staging status" expires: make a new one, update the file on home-vps1 |
 | Before 14 Oct 2027 | Renew `picklemypaddle.com` and the VPS at OVH (both bought 14 Oct 2026 for one year) |
 
-## Not yet written (later slices of SCRUM-44)
+## Recovery documents (SCRUM-44, 20 Dec 2026)
 
-The six run-sheets (rebuild the VPS, deploy and roll back, move DNS, rotate secrets, renew, restore
-from backup; the order database's restore steps are already in the staging runbook), the disaster recovery plan (scenarios, detection, contacts, ordered recovery steps and
-target times), the backup plan with a dated restore test, and an end-to-end rebuild against a
-throwaway server.
+- [Deployment guide](../runbooks/deployment-guide.md): the path from merge to live, who does what,
+  and the production command for each staging one.
+- [Run-sheets](../runbooks/run-sheets.md): build a new VPS, deploy and roll back, move DNS, rotate a
+  secret or change a setting, renew, back up and restore.
+- [Disaster recovery plan](../runbooks/disaster-recovery.md): the first fifteen minutes, each
+  scenario, the backup plan, and the known gaps.
+
+**Not done, deliberately (decided 20 Dec 2026):** the rebuild against a throwaway server, a restore
+of a backup by a person, OVH's snapshot restore, and an off-site backup copy. They are SCRUM-135;
+each run-sheet says "Last tested: never" until it is drilled.

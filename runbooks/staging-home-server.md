@@ -1,9 +1,10 @@
-# Staging: setup and day-to-day (written for home-server)
+# Staging: setup and day-to-day
 
 > **Staging now runs on home-vps1**, a VM on the Mac Studio (4 Dec 2026, SCRUM-108): build it with
 > [staging-home-vps1.md](staging-home-vps1.md). This runbook still describes how the stack works,
-> and its older "home-server" steps (the install, the tailnet name in ACLs, `ssh home-server`) are
-> history: on the VM, read home-vps1.
+> was first written for the old home-server (a 2011 MacBook Pro, retired 4 Dec 2026). Where it
+> names a host it now means home-vps1; "home-server" survives only in the names of credentials made
+> then (the Resend and Stripe keys and the GitHub token) and in dated notes.
 
 Jira: SCRUM-16. Staging lives at **http://home-vps1:8088** on the LAN and, for club demos,
 at **https://home-vps1.tail8bc7ae.ts.net:8443** on your tailnet (SCRUM-38, see
@@ -16,11 +17,11 @@ the tailnet, at **https://home-vps1.tail8bc7ae.ts.net:8444/keystatic** (SCRUM-34
 ```
 GitHub (merge to main) ─► CI tests ─► GHCR  ghcr.io/thehunfromoz/picklemypaddle-site:staging
                                              ▲ pulled every 2 min
-home-server ── pmp-staging-update.timer ─► update.sh ─► docker compose (project "pmp-staging")
+home-vps1 ── pmp-staging-update.timer ─► update.sh ─► docker compose (project "pmp-staging")
                                                              gateway :8088 ─► site
                                                                      │       └► integrations (/api/*) ─► postgres
                                        (loopback only, for Tailscale) :8101 ─► editor (blog)
-home-server ── pmp-staging-backup.timer (02:30) ─► backup.sh ─► /var/backups/picklemypaddle/staging
+home-vps1 ── pmp-staging-backup.timer (02:30) ─► backup.sh ─► /var/backups/picklemypaddle/staging
 ```
 
 - **Two services behind one address.** The gateway sends `/api/*` to the integrations service
@@ -33,7 +34,7 @@ home-server ── pmp-staging-backup.timer (02:30) ─► backup.sh ─► /var
   runs on an amd64 host and on an arm64 one, such as a VM on the Mac Studio. If a host can't run a
   freshly pulled image ("exec format error"), check the image lists its platform:
   `docker buildx imagetools inspect ghcr.io/thehunfromoz/picklemypaddle-site:staging`.
-- **Pull, not push.** home-server checks GHCR every 2 minutes. GitHub never connects to
+- **Pull, not push.** home-vps1 checks GHCR every 2 minutes. GitHub never connects to
   your LAN. The timer only ever runs images that passed CI. The one exception is
   `install.sh`, which runs from a checkout of this repo: by you, or by Claude through
   `pmp-staging install`, which uses only what is merged to `main` (SCRUM-92).
@@ -42,7 +43,7 @@ home-server ── pmp-staging-backup.timer (02:30) ─► backup.sh ─► /var
   gateway. If they fail, staging rolls back exactly as for a failed health check.
 - **Results on GitHub.** Each deploy posts a `staging/home-vps1` status on its commit:
   pending → ✓ passed, or ✗ with the reason and the version it rolled back to. GitHub never
-  connects in: home-server sends the result out with a token that can only write commit
+  connects in: home-vps1 sends the result out with a token that can only write commit
   statuses.
 - **Health check and rollback.** A new image has to pass its Docker health check
   (`/healthz`) within 2 minutes. If it doesn't, the previous image is restored and the bad
@@ -57,7 +58,7 @@ home-server ── pmp-staging-backup.timer (02:30) ─► backup.sh ─► /var
 
 ### 1. Make the images public on GHCR (once)
 
-home-server pulls without logging in. On github.com go to your profile → **Packages**, and
+home-vps1 pulls without logging in. On github.com go to your profile → **Packages**, and
 for **each** of these: **Package settings** → **Change visibility** → **Public**.
 
 - **picklemypaddle-site**
@@ -70,10 +71,10 @@ for **each** of these: **Package settings** → **Change visibility** → **Publ
 (The repos are already public, so this exposes nothing new.) The infra CI job "Real site
 image runs behind the gateway" fails with a clear message until all four are public.
 
-### 2. Install on home-server
+### 2. Install on home-vps1
 
 ```bash
-ssh home-server
+ssh home-vps1
 git clone https://github.com/thehunfromoz/picklemypaddle-infra.git ~/picklemypaddle-infra
 cd ~/picklemypaddle-infra
 sudo ./staging/install.sh --check    # pre-flight only: Docker, port 8088 free, image pullable
@@ -83,7 +84,7 @@ sudo ./staging/install.sh            # installs to /opt/picklemypaddle/staging a
 The installer copies the files to `/opt/picklemypaddle/staging`, so the checkout in your
 home folder is only a source to review and install from.
 
-### 3. Let home-server post results to GitHub (once a year)
+### 3. Let home-vps1 post results to GitHub (once a year)
 
 1. On github.com: profile picture → **Settings** → **Developer settings** → **Personal access
    tokens** → **Fine-grained tokens** → **Generate new token**.
@@ -94,7 +95,7 @@ home folder is only a source to review and install from.
      → Repository access → add it → **Update**; the token value stays the same)
    - Permissions → Repository permissions → **Commit statuses: Read and write**. Leave
      everything else at "No access". GitHub adds read-only Metadata automatically.
-2. Copy the token, then on home-server:
+2. Copy the token, then on home-vps1:
    ```bash
    cd ~/picklemypaddle-infra && sudo ./staging/install.sh --set-token
    ```
@@ -108,7 +109,7 @@ expires, `install.sh --check` warns you; repeat these steps to replace it.
 
 Staging keeps the integrations service's keys in **`/etc/picklemypaddle/integrations.env`**.
 `install.sh` creates it empty, owned by root with mode 600, and `--check` fails if anyone loosens
-those permissions. Nothing else on home-server, and nothing in any repo, holds these keys.
+those permissions. Nothing else on home-vps1, and nothing in any repo, holds these keys.
 
 - **Only test-mode values on staging.** A Stripe *test-mode restricted* key (see "Stripe" below),
   and a service key from the HubSpot *test* portal ("PickleMyPaddle test"). HubSpot's new
@@ -157,7 +158,7 @@ those permissions. Nothing else on home-server, and nothing in any repo, holds t
 
   `--set-stripe-key` asks for it with hidden input, refuses live and full (`sk_…`) keys, checks
   each permission against Stripe, saves it root-only and restarts integrations; `/api/status` then
-  shows `"stripe":"configured"`. **Staging has no webhook** (Stripe can't reach home-server): it
+  shows `"stripe":"configured"`. **Staging has no webhook** (Stripe can't reach home-vps1): it
   learns of payments from the customer's return to `/order/paid` and from the events poller
   (every 2 minutes), so `STRIPE_WEBHOOK_SECRET` stays empty here. To replace the key: make a new
   one, run `--set-stripe-key` again, then delete the old key in Stripe. Test cards:
@@ -173,20 +174,20 @@ those permissions. Nothing else on home-server, and nothing in any repo, holds t
 | Environment | Where its keys live |
 | --- | --- |
 | Your Mac (dev) | `.env` in each repo checkout (git-ignored), copied from `.env.example` |
-| Staging | `/etc/picklemypaddle/integrations.env` on home-server (root, 600) |
+| Staging | `/etc/picklemypaddle/integrations.env` on home-vps1 (root, 600) |
 | Production (later) | the same pattern on the OVH server, with live keys |
 
 ### 5. Reach it from the Mac
 
 ```bash
-ping -c1 home-server
+ping -c1 home-vps1
 ```
 
 - **If it answers**, open http://home-vps1:8088. The answer may come from router DNS, Bonjour,
   or Tailscale MagicDNS (a `100.x` address). Staging listens on all of these.
 - **If it doesn't answer**, add a hosts entry on the Mac:
   ```bash
-  echo "<its LAN address>  home-server" | sudo tee -a /etc/hosts
+  echo "<its LAN address>  home-vps1" | sudo tee -a /etc/hosts
   ```
   Its LAN address is on the router's device list (it is never written in this public repo).
 
@@ -229,7 +230,7 @@ The setting survives reboots. Running it again changes nothing. The port is
 ### Add a phone or iPad
 
 1. Install **Tailscale** from the App Store (or Google Play).
-2. Sign in with the **same account** as home-server, and allow the VPN configuration.
+2. Sign in with the **same account** as home-vps1, and allow the VPN configuration.
 3. In the Tailscale admin console → **Machines**, approve the device if asked. To stop it
    needing a fresh login every few months, open the device's **⋯** menu → **Disable key
    expiry**.
@@ -247,7 +248,7 @@ join your tailnet.
       `staging/home-vps1` ✓ (or compare `/version.txt` with the commit).
 - [ ] Skim each page for `[To confirm: …]` placeholders you'd rather not show, and the
       order form for the test-order notice.
-- [ ] home-server is on and online: the Tailscale app lists it as connected.
+- [ ] home-vps1 is on and online: the Tailscale app lists it as connected.
 - [ ] Phone charged; a few screenshots saved in Photos in case the venue has no signal.
 
 ### Turn it off
@@ -293,7 +294,7 @@ How it's kept private:
   `production/` mentions it).
 - **GitHub decides who can edit.** Sign-in is through a GitHub App installed only on
   `picklemypaddle-site`; it can only do what your own GitHub account can do there.
-- **Secrets stay on home-server:** the App's client ID and secret and the editor's cookie key
+- **Secrets stay on home-vps1:** the App's client ID and secret and the editor's cookie key
   live only in `/etc/picklemypaddle/editor.env` (root, 600).
 
 ### Set it up (once)
@@ -324,7 +325,7 @@ Then **Create GitHub App**. On the App's page:
 CI has published it): profile → **Packages** → **picklemypaddle-site-editor** → **Package
 settings** → **Change visibility** → **Public**, as for the other packages in step 1 above.
 
-**3. On home-server:**
+**3. On home-vps1:**
 
 ```bash
 cd ~/picklemypaddle-infra && git pull
@@ -355,7 +356,7 @@ GitHub App's callback URL and the editor image's `EDITOR_PORT` must change with 
 4. When it's ready: branch menu → **Create pull request**. GitHub opens; tap **Create pull
    request**. CI checks the post (schema, links, accessibility, the built pages).
 5. When the checks are green, **Merge** (GitHub app or web). Within about 10 minutes
-   home-server deploys it: the post is at `https://home-vps1.tail8bc7ae.ts.net:8443/blog/<web-address>`
+   home-vps1 deploys it: the post is at `https://home-vps1.tail8bc7ae.ts.net:8443/blog/<web-address>`
    and the merge commit gets a green `staging/home-vps1` ✓. It reaches the live site with the
    next release.
 6. On the merged PR, **Delete branch** (Claude can't delete branches).
@@ -386,7 +387,7 @@ How it's kept private (the same shape as the editor):
 - **Tailscale only.** integrations serves the admin on its own port (8081), which the LAN
   gateway never routes: `http://home-vps1:8088/admin` is 404. The gateway's admin listener is
   published on `127.0.0.1:8100` only, and Tailscale Serve forwards `:8445` there. The tailnet
-  policy lets only your own devices reach home-server.
+  policy lets only your own devices reach home-vps1.
 - **Your Tailscale login decides who gets in.** Tailscale Serve strips any `Tailscale-User-*`
   headers a client sends and adds the signed-in user's. integrations believes them only when the
   connection comes from the gateway over the private `pmp-staging-admin` network (another
@@ -394,7 +395,7 @@ How it's kept private (the same shape as the editor):
   (403 otherwise; 503 until one is set). Tagged devices have no login, so they can't get in.
 - **No caching, no framing, no scripts:** every admin page is `no-store`, `DENY`, with a CSP
   that allows no JavaScript; forms carry a CSRF token and must come from the admin's own pages.
-- Anyone with a shell on home-server can reach `127.0.0.1:8100` and claim any login. That's the
+- Anyone with a shell on home-vps1 can reach `127.0.0.1:8100` and claim any login. That's the
   same trust as root on the box, which can read the database anyway.
 
 ### Set it up (once)
@@ -422,13 +423,13 @@ On your phone: open the address with Tailscale on, then Share → **Add to Home 
 | "The admin is not set up yet: ADMIN_LOGINS is empty" (503) | `sudo ./staging/install.sh --set-admin-logins`. |
 | "this Tailscale login may not use the admin" (403) | The device is signed in to Tailscale as someone else, or your login differs from what you entered: Tailscale admin console → Users shows it. Re-run `--set-admin-logins`. |
 | "no Tailscale identity" (403) | You opened it from a tagged device, or not through `…:8445`. |
-| `install.sh` says the order admin's port (8100) is already used | Another program or container on home-server has it. Pick a free port (`sudo ss -ltn` lists the taken ones), set `ADMIN_LOCAL_PORT=<port>` in `/opt/picklemypaddle/staging/.env`, and re-run `sudo ./staging/install.sh`, then `--tailscale` (it reads the same setting). |
-| Changing `EDITOR_LOCAL_PORT` or `ADMIN_LOCAL_PORT` | Turn Tailscale off **first**, while `.env` still has the old port: `sudo ./staging/install.sh --tailscale-off`. Then change the port in `/opt/picklemypaddle/staging/.env`, `sudo ./staging/install.sh`, and `sudo ./staging/install.sh --tailscale`. (`--tailscale` won't repoint a Serve port that points somewhere it didn't set.) Our ports are 8100 and up: as-built, "Ports on home-server". |
+| `install.sh` says the order admin's port (8100) is already used | Another program or container on home-vps1 has it. Pick a free port (`sudo ss -ltn` lists the taken ones), set `ADMIN_LOCAL_PORT=<port>` in `/opt/picklemypaddle/staging/.env`, and re-run `sudo ./staging/install.sh`, then `--tailscale` (it reads the same setting). |
+| Changing `EDITOR_LOCAL_PORT` or `ADMIN_LOCAL_PORT` | Turn Tailscale off **first**, while `.env` still has the old port: `sudo ./staging/install.sh --tailscale-off`. Then change the port in `/opt/picklemypaddle/staging/.env`, `sudo ./staging/install.sh`, and `sudo ./staging/install.sh --tailscale`. (`--tailscale` won't repoint a Serve port that points somewhere it didn't set.) Our ports are 8100 and up: as-built, "Ports on home-vps1". |
 | 502 from `…:8445` | integrations isn't running the admin yet (an image before SCRUM-71) or is restarting: `sudo docker compose -p pmp-staging ps integrations`. |
 
 ## Order database (SCRUM-64)
 
-The integrations service's own Postgres is the order of record. On home-server:
+The integrations service's own Postgres is the order of record. On home-vps1:
 
 | What | Where |
 | --- | --- |
@@ -573,7 +574,7 @@ home-server showed the Mac's tailnet address), so that is the right address to g
 expect to type it). Access therefore works **only while Tailscale is up on the Mac**.
 
 **Turn it on (once):** on the Mac, make the key (runbook `claude-code-mac.md`), copy the public key to
-home-server, then on home-server:
+home-vps1, then on home-vps1:
 
 ```bash
 cd ~/picklemypaddle-infra && git pull
@@ -588,17 +589,17 @@ Then from the Mac: `ssh pmp-staging status`. A plain `install.sh` keeps `pmp-sta
 current while access is on. If `sshd` has an `AllowUsers` list, it says so: add `pmp-claude` to it.
 
 **Turn it off (kill switch):** `sudo ./staging/install.sh --claude-access-off`. To pause it from the Mac
-instead, quit Tailscale there: Claude can't reach home-server until it is back. It ends Claude's
+instead, quit Tailscale there: Claude can't reach home-vps1 until it is back. It ends Claude's
 sessions and removes the user, key, sudo rule and both commands. The root-owned infra checkout stays
 (harmless; `sudo rm -r /opt/picklemypaddle/src` to remove it).
 
 **Changing what Claude may do** means changing `staging/pmp-staging` in this repo. Changes to it, to
-`claude-access.sh` or to `install.sh` widen what runs as root on home-server, so Claude always flags
+`claude-access.sh` or to `install.sh` widen what runs as root on home-vps1, so Claude always flags
 them in the batch summary for your approval.
 
 ## Day to day
 
-| I want to… | Run on home-server |
+| I want to… | Run on home-vps1 |
 | --- | --- |
 | See if updates are working | `systemctl list-timers pmp-staging-update.timer` and `systemctl status pmp-staging-update.service` |
 | Read the update log | `journalctl -u pmp-staging-update.service --since today` |
@@ -719,7 +720,7 @@ integrations and site PRs are merged and show a green `staging/home-vps1` tick:
    listener only, and the LAN listener 404s its paths; the updater test deploys a stand-in
    editor under its own status name; `--tailscale` adds and removes :8444 without touching
    anything else; `production/` has no editor.
-3. **On home-server:** `install.sh` ends with "the LAN address doesn't serve the blog editor";
+3. **On home-vps1:** `install.sh` ends with "the LAN address doesn't serve the blog editor";
    `--set-editor-app` ends with "sends sign-in to GitHub with this app"; `tailscale serve
    status` shows `:8443` and `:8444`, no Funnel, the 443 app unchanged.
 4. **From the phone, over Tailscale:** write a test post, open a PR from the editor, merge it,
@@ -735,7 +736,7 @@ integrations and site PRs are merged and show a green `staging/home-vps1` tick:
    :443 untouched, no Funnel, conflicts refused, changes undone). The `Real site image runs
    behind the gateway` job checks noindex, `robots.txt` and `/env.css`, and runs the site's
    smoke tests with `EXPECT_STAGING=1`.
-2. **On home-server:** `sudo ./staging/install.sh --tailscale` ends with "Done", and
+2. **On home-vps1:** `sudo ./staging/install.sh --tailscale` ends with "Done", and
    `tailscale serve status` shows the 443 app unchanged plus `:8443 → 127.0.0.1:8088`, with no
    Funnel.
 3. **Phone demo:** on mobile data with Wi-Fi off, open the address, browse every page (ribbon

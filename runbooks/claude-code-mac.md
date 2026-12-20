@@ -197,8 +197,10 @@ OK moves it to Done. It stays named **QA**
   `settings.json` by PR.
 - **Models:** `settings.json` sets `"model": "opusplan"`: Opus in plan mode, Sonnet when building. See
   [working-with-claude.md](../docs/working-with-claude.md#models).
-- **Merging:** auto mode's classifier blocks `gh pr merge`, so you merge by hand until that changes; Claude
-  says when a PR is ready.
+- **Merging:** from 11 Dec 2026 Claude merges the PRs of an approved batch itself (checks green, reviewed,
+  branch current). You merge a PR that widens Claude's access (the settings, `pmp-staging`,
+  `claude-access.sh`, `install.sh`, the rulesets). Releases and tags are always yours. See
+  [working-with-claude.md](../docs/working-with-claude.md#how-we-work), "Merging".
 - Leave it in its normal permission mode; don't start it with `--dangerously-skip-permissions`.
 
 ### Permissions: what is allowed without asking

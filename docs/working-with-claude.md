@@ -9,7 +9,7 @@ file short and current; update it in the same PR as any change to how we work.
 **Where Claude works (SCRUM-92, from 4 Nov 2026):** mainly **Claude Code on Attila's Mac Studio**, in
 `~/Projects/picklemypaddle` ([runbooks/claude-code-mac.md](../runbooks/claude-code-mac.md)). There it
 has Docker, reaches home-vps1 through `ssh pmp-staging …` only (over the tailnet, so only while
-Tailscale is up on the Mac); Attila merges its PRs by hand for now (see Merging). Cloud
+Tailscale is up on the Mac); it merges its own PRs inside an approved batch (see Merging). Cloud
 sessions (claude.ai/code) still work for Jira, research and docs, with the limits listed under
 "Cloud sessions" below.
 
