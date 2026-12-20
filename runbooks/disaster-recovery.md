@@ -19,8 +19,10 @@ and fix this document as you find gaps.
    `PMP_ORDERS=closed` in `/opt/picklemypaddle/production/.env` and run
    `sudo ./production/install.sh` from `~/picklemypaddle-infra`. The order form then says orders open
    soon, and the website stays up ([production runbook](production-ovh-vps.md#switching-orders-off-again)).
-   If you can't reach the VPS, the site and its order form are already down, so no one can order
-   through it.
+   If you can't reach the VPS (no key, locked out, or you think it is compromised), the site may
+   still be up and taking orders. Stop them without it: in Stripe, delete the live restricted key (so
+   checkout fails; sheet 4 makes a new one later), and stop the VPS from OVH's customer panel
+   [To confirm at the first drill: the stop and rescue-mode buttons there].
 3. **Don't delete anything.** Logs, files, even a corrupted database are evidence and may be the
    only copy. Copy before you change.
 4. **Pick the scenario below** and follow its steps. If more than one fits, do the one that can
@@ -76,8 +78,12 @@ secret has leaked").
 
 ### A secret has leaked
 
-A key pasted in the wrong place, found in a repo, or an account you think someone else opened.
-**Rotate first, investigate second** ([sheet 4](run-sheets.md#4-rotate-a-secret-or-change-a-setting)).
+**Detect:** a key pasted in the wrong place or found in a repo; a provider's leak alert email;
+Stripe, Resend or HubSpot activity you don't recognise.
+
+**Target:** the key replaced within 1 hour.
+
+**Do:** **Rotate first, investigate second** ([sheet 4](run-sheets.md#4-rotate-a-secret-or-change-a-setting)).
 What each one lets a stranger do:
 
 | Secret | A stranger can | First action |
@@ -87,7 +93,7 @@ What each one lets a stranger do:
 | Stripe webhook secret | Send forged "paid" events that mark orders Paid | Roll it; then check the admin for payments flagged **Check payment** and compare Paid orders with Stripe's payments |
 | HubSpot service key | Read and change contacts, companies and deals (customer names and emails, never street addresses or photos) | Rotate it; assess a data breach (below) |
 | Order database password | Nothing alone: the database is on an internal network only the service joins. Serious only with server access | Treat as a compromised server if they have it |
-| The VPS SSH key (or its passphrase) | Root-equivalent access to the server (`ubuntu` has passwordless sudo) | Treat as a compromised VPS (above) |
+| The VPS SSH key (or its passphrase) | Root-equivalent access to the server if `ubuntu` has passwordless sudo [To confirm: SCRUM-55] | Treat as a compromised VPS (above) |
 | GitHub commit-status token (staging) | Write commit statuses on two repos | Replace it (sheet 4) |
 | Claude's GitHub login | Write to the four repos, but every change needs a pull request with passing checks, and release tags are blocked by ruleset | Remove the collaborator, change its password |
 | Claude's staging key | Run `pmp-staging` commands on home-vps1 from the Mac's address only | `install.sh --claude-access-off` |
@@ -101,7 +107,13 @@ lawyer, before launch.] Whatever the answer, telling affected customers promptly
 
 ### An account is locked out or taken over
 
-Everything depends on a short chain: **Apple Passwords** (logins) → **iCloud Notes** (2FA recovery
+**Detect:** a login or 2FA that stops working; a "new sign-in" or password-reset email you didn't
+ask for; sessions or devices you don't recognise.
+
+**Target:** the same day for services you can reset by email; OVH, Apple and Google recovery can take
+days (their timing, not yours).
+
+**Do:** work out which link of the chain failed. Everything depends on a short chain: **Apple Passwords** (logins) → **iCloud Notes** (2FA recovery
 codes, one note per service) → **Google Authenticator** on your phone (synced to a Google account)
 → the **business Gmail** (the reset address for most services, with its own 2FA, a recovery address
 and phone, and a passkey in Apple Passwords). Lose the phone or the Apple account and the whole
@@ -198,7 +210,7 @@ release before shipping it, so **don't release** until staging is rebuilt
 | Service | Effect | What to do |
 | --- | --- | --- |
 | Stripe | Customers can't pay; paid orders may show later | Nothing: the checkout return and the events poller recognise payments when it is back. Check **Check payment** items afterwards |
-| Resend | Emails queue and retry for several hours; none are lost | Tell a customer yourself if it is urgent; use **Retry** on failed ones |
+| Resend | Emails queue and are retried for about 22 hours, then marked failed | Tell a customer yourself if it is urgent; use **Retry** on failed ones |
 | HubSpot | The CRM mirror lags; orders are unaffected (the admin is the master) | `crm-resync` once it is back |
 | Cloudflare (DNS) | The site and email are unreachable by name | Wait; if it is long, sheet 3 describes moving DNS elsewhere |
 | GitHub / GHCR | You can't release or deploy; the running site is unaffected | Wait |
@@ -266,8 +278,8 @@ Each is a choice, not a defect. None is done today.
 3. **No off-site backup copy** and **no restore drill** (SCRUM-135).
 4. **No alert when a backup fails.**
 5. **OVH has no payment method on file** (renewals due 14 Oct 2027).
-6. **`ubuntu` has passwordless sudo** (OVH's default; SCRUM-55: decide before live keys go on the
-   VPS).
+6. **Whether `ubuntu` has passwordless sudo** [To confirm: SCRUM-55] and whether to change it before
+   live keys go on the VPS.
 7. **Whether the business falls under the Notifiable Data Breaches scheme** is unconfirmed.
 
 ## Keeping this true

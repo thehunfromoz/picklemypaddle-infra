@@ -65,7 +65,7 @@ nothing to act on.
 | `ssh pmp-staging install [--check]` | `cd ~/picklemypaddle-infra && git pull && sudo ./production/install.sh [--check]` | yes |
 | `ssh pmp-staging cli crm-resync` / `unpaid-run` / `retention-run [--dry-run]` / `hubspot-setup` | `sudo docker compose -p pmp-production exec -T integrations node dist/cli/<name>.js [args]` (same names and arguments) | **no** (orders are off) |
 | `ssh pmp-staging cli backdate-order …` | **Never on production.** It ages an order to show a rule working; it is a test tool | n/a |
-| `ssh pmp-staging sql "select …"` | `sudo docker compose -p pmp-production exec -T postgres psql -U pmp -d pmp -c "select …"` (nothing stops you writing here: type only `select`) | **no** |
+| `ssh pmp-staging sql "select …"` | `sudo docker compose -p pmp-production exec -T -e PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=15000' postgres psql -U pmp -d pmp -c "select …"` (the options make the session read-only, as on staging) | **no** |
 | `ssh pmp-staging settings` | `sudo sed 's/=.*$/=…/' /etc/picklemypaddle/integrations.env` (names, never values) | **no** |
 
 ## Who changes server settings in production

@@ -95,8 +95,14 @@ If you are replacing a server that still runs, take a manual backup first (sheet
     `/etc/picklemypaddle/integrations.env` (root, 600) as in
     [Switching orders on](production-ovh-vps.md#switching-orders-on), steps 1 to 3. The settings
     come from where each secret lives (Resend, Stripe, HubSpot dashboards; Apple Passwords). **A
-    new database password is fine here**, because the new server has no data volume yet. Then
-    restore the data (sheet 6, part C) **before** step 4 of "Switching orders on" opens the door.
+    new database password is fine here**, because the new server has no data volume yet. Do steps 1
+    to 3 there but set `PMP_ORDERS=closed` for now. Then, in this order: (a) start **only** the
+    database, `sudo docker compose --project-directory . -f compose.production.yml up -d --wait postgres`
+    (in `/opt/picklemypaddle/production`); (b) restore the data with sheet 6, part C, **steps 2 and 3
+    only** (the service doesn't exist yet, so skip its stop and start); (c) do step 4 of "Switching
+    orders on" (the service starts and brings the database up to date) and check `/api/status`;
+    (d) set `PMP_ORDERS=open` and do step 5, which opens the door. **Where the dump comes from:** see
+    "Where the data comes from" at the top of sheet 6, part C.
 12. **Stripe's webhook.** If the address in the webhook is the domain (it is), nothing changes. Check
     in Stripe → Developers → Webhooks that the endpoint shows recent successful deliveries after
     the server is back.
@@ -327,6 +333,15 @@ Write the date and the counts under "Last tested" below.
 
 **C. Replace the live data with a backup** (everything since that backup is lost)
 
+*Where the data comes from.* After a **lost server** the nightly dumps are lost with it. What is left
+is (1) any copy you made with part A, step 2 (the only one outside OVH, and only as new as you made
+it), and (2) OVH's snapshot, if OVH still holds one for a server that is gone. [To confirm at the
+first drill: whether OVH's snapshots survive the loss or termination of the VPS.] To get a dump out
+of a snapshot: restore the snapshot onto a spare or the rebuilt VPS (part D) or boot rescue mode,
+copy the newest `db-*.dump` and `photos-*.tar.gz` from `/var/backups/picklemypaddle/production`
+to your Mac, then continue on the clean server. If there is neither, the order data is gone and
+part C, step 5 is all that is left. The "orders back in a day" target depends on one of these existing.
+
 1. Stop the service so nothing writes: `sudo docker compose -p pmp-production stop integrations`.
 2. Database:
    `sudo cat "$f" | sudo docker compose -p pmp-production exec -T postgres pg_restore -U pmp -d pmp --clean --if-exists --no-owner`
@@ -351,6 +366,9 @@ Write the date and the counts under "Last tested" below.
    address, how many snapshots OVH keeps.]
 2. After it boots: check `https://www.picklemypaddle.com`, `sudo docker compose -p pmp-production ps`,
    `update.sh status`, `sudo tailscale status`. If the address changed, do sheet 3.
+
+When the server is *rebuilt* (not just restored), part D's whole-disk restore also brings back the
+old files and anything an attacker left: after a compromise use it only to fetch the dump and photos.
 
 **Last tested: never.** (Part B has run on **staging only** in CI against a scratch database; no
 human has run A, B, C or D on a real server.)

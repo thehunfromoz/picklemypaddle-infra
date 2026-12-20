@@ -58,6 +58,14 @@ def sheets() -> dict[int, str]:
 
 
 class NamedCommandsExist(unittest.TestCase):
+    def test_each_kind_of_mention_is_found_at_least_once(self):
+        # Guards against the checks below passing because their patterns matched nothing.
+        text = '\n'.join(PLAYBOOK.values())
+        self.assertTrue(re.search(r'install\.sh\s+\[?--[a-z-]+', text))
+        self.assertTrue(re.search(r'update\.sh\s+(status|check|deploy|rollback)', text))
+        self.assertTrue(re.search(r'ssh pmp-staging [a-z]+', text))
+        self.assertTrue(re.search(r'dist/cli/', text))
+
     def test_the_scripts_are_parsed(self):
         self.assertIn('--set-admin-logins', flags_of(STAGING_INSTALL))
         self.assertIn('--check', flags_of(PRODUCTION_INSTALL))
@@ -68,9 +76,10 @@ class NamedCommandsExist(unittest.TestCase):
         known = {'staging': flags_of(STAGING_INSTALL), 'production': flags_of(PRODUCTION_INSTALL)}
         problems = []
         for name, text in PLAYBOOK.items():
-            for stack, flag in re.findall(r'(staging|production)/install\.sh\s+(--[a-z-]+)', text):
-                if flag not in known[stack]:
-                    problems.append(f'{name}: {stack}/install.sh {flag}')
+            union = known['staging'] | known['production']
+            for stack, flag in re.findall(r'(?:(staging|production)/)?install\.sh\s+\[?(--[a-z-]+)', text):
+                if flag not in (known[stack] if stack else union):
+                    problems.append(f'{name}: {stack or "?"}/install.sh {flag}')
         self.assertEqual(problems, [])
 
     def test_every_update_subcommand_named_exists(self):
@@ -106,12 +115,16 @@ class RunSheets(unittest.TestCase):
         for number, body in sheets().items():
             lines = re.findall(r'^\*\*Last tested: (.+?)\*\*', body, re.M)
             self.assertEqual(len(lines), 1, f'sheet {number} needs exactly one "Last tested" line')
-            self.assertTrue(re.match(rf'never|{DATED_RESULT}\b.+', lines[0]), f'sheet {number}: {lines[0]!r}')
+            self.assertTrue(re.fullmatch(rf'never\.?|{DATED_RESULT}\b.*', lines[0]), f'sheet {number}: {lines[0]!r}')
+            tail = [l for l in body.splitlines() if l.strip() and l.strip() != '---']
+            last = next(i for i, l in enumerate(tail) if l.startswith('**Last tested:'))
+            self.assertLessEqual(len(tail) - last, 3, f'sheet {number}: "Last tested" is not at the end')
 
     def test_nothing_claims_a_drill_that_has_not_been_run(self):
         # While every sheet says "never", no prose may say a human has restored or rebuilt.
         if all(re.search(r'\*\*Last tested: never', b) for b in sheets().values()):
-            self.assertNotRegex(RUN_SHEETS + RECOVERY, r'(?i)\b(was|were|has been|have been) (drilled|rehearsed)\b')
+            self.assertNotRegex(RUN_SHEETS + RECOVERY + DEPLOYMENT,
+                                r'(?i)(?<!never been )(?<!not been )(?<!been )\b(drilled|rehearsed|restored successfully|we tested|we restored)\b')
         self.assertIn('never been drilled', RECOVERY)
         self.assertIn('no human has restored', (RUN_SHEETS + RECOVERY).lower())
 
@@ -122,13 +135,25 @@ class RunSheets(unittest.TestCase):
 
 class DeploymentGuide(unittest.TestCase):
     def test_every_staging_command_has_a_production_equivalent(self):
-        missing = [c for c in sorted(staging_commands() - {'help'})
-                   if not re.search(rf'^\| `ssh pmp-staging {c}\b', DEPLOYMENT, re.M)]
+        rows = {}
+        for line in DEPLOYMENT.splitlines():
+            m = re.match(r'^\| `ssh pmp-staging ([a-z]+)\b', line)
+            if m:
+                rows.setdefault(m.group(1), line)
+        missing = [c for c in sorted(staging_commands() - {'help'}) if c not in rows]
         self.assertEqual(missing, [])
+        blank = [c for c, line in rows.items() if len([x for x in line.split('|')[1:-1] if x.strip()]) < 3]
+        self.assertEqual(blank, [], 'a row has an empty production or tested cell')
 
     def test_every_staging_cli_has_a_production_row_or_a_warning(self):
-        for cli in cli_names():
-            self.assertIn(cli, DEPLOYMENT, cli)
+        row = next((l for l in DEPLOYMENT.splitlines() if l.startswith('| `ssh pmp-staging cli crm-resync')), '')
+        self.assertIn('dist/cli/<name>.js', row)
+        for cli in cli_names() - {'backdate-order'}:
+            self.assertIn(cli, row, cli)
+        # Names in the row must be real: any word between slashes that isn't a known cli would fail here.
+        named = set(re.findall(r'`([a-z]+-[a-z]+)(?: \[--[a-z-]+\])?`', row.split('|')[1]))
+        self.assertTrue(named <= cli_names() | {'crm-resync'}, named - cli_names())
+        self.assertIn('backdate-order', cli_names())
         self.assertRegex(DEPLOYMENT, r'backdate-order[^|]*\|\s*\*\*Never on production')
 
     def test_says_who_changes_settings_in_production(self):
@@ -145,13 +170,15 @@ class RecoveryPlan(unittest.TestCase):
             self.assertTrue(re.search(rf'^### {re.escape(heading)}$', RECOVERY, re.M), f'missing scenario: {heading}')
 
     def test_each_scenario_says_how_to_detect_and_recover(self):
+        seen = 0
         for title, body in re.findall(r'^### (.+?)\n(.*?)(?=^#{1,3} |\Z)', RECOVERY, re.M | re.S):
-            if title in ('A secret has leaked', 'An account is locked out or taken over',
-                         'A service we depend on is down', 'You are unavailable', 'Staging (home-vps1) is lost'):
+            if title in ('A service we depend on is down', 'You are unavailable', 'Staging (home-vps1) is lost'):
                 continue
+            seen += 1
             self.assertIn('**Detect:**', body, title)
             self.assertRegex(body, r'\*\*(Recover|Do)', title)
             self.assertIn('**Target:**', body, title)
+        self.assertEqual(seen, 7)
 
     def test_backup_plan_states_the_limits_plainly(self):
         plan = RECOVERY.split('## Backup plan', 1)[1].split('\n## ', 1)[0]
@@ -166,7 +193,10 @@ class RecoveryPlan(unittest.TestCase):
     def test_names_where_recovery_material_lives_but_not_what_it_is(self):
         self.assertIn('Apple Passwords', RECOVERY)
         self.assertIn('iCloud Notes', RECOVERY)
-        self.assertNotRegex(RECOVERY, r'(?i)(password|passphrase|token|secret)\s*[:=]\s*\S{8,}')
+        for name, text in PLAYBOOK.items():
+            self.assertNotRegex(text, r'(?i)(password|passphrase|token|secret)\s*[:=]\s*[A-Za-z0-9]{8,}', name)
+            self.assertNotRegex(text, r'sk_(live|test)_[A-Za-z0-9]{8,}|rk_(live|test)_[A-Za-z0-9]{8,}|whsec_[A-Za-z0-9]{8,}'
+                                      r'|ghp_[A-Za-z0-9]{8,}|github_pat_|-----BEGIN|xox[bp]-|re_[A-Za-z0-9]{16,}', name)
 
 
 if __name__ == '__main__':
