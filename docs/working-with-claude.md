@@ -406,8 +406,10 @@ The shared order rules live in integrations `src/orders/rules.ts`; the site's
   the day of the reversal. Automatic entries are derived from the payment records, so money code doesn't
   know the ledger exists. No personal names (order reference or club name), so erasure leaves it; kept at
   least 5 years, and the privacy policy says so. Files: `ledger`, `summary` and `payouts` CSVs per
-  financial year (columns in integrations README). How the accountant wants card sales, fees and
-  categories treated is [To confirm: the accountant's answers, SCRUM-91].
+  financial year (columns in integrations README). The accountant confirmed the treatment of card
+  sales, fees and categories, the issue-date rule and the adjustment-note wording (reported by Attila,
+  20 Dec 2026; no written verdict). If it changes once we are live, we deal with it then. Still open:
+  GST on Stripe's fee, and the ABN items (SCRUM-91).
 - Keys are **restricted**: Checkout Sessions Write; PaymentIntents, Charges, Balance, Events Read.
   Staging's is set with `install.sh --set-stripe-key` (never pasted into a chat). In tests Stripe is
   faked at the HTTP boundary (integrations `tests/helpers/fake-stripe.ts`); the admin e2e pays
