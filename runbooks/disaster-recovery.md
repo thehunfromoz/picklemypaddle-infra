@@ -269,7 +269,10 @@ drill** (SCRUM-135).
 
 ## Known gaps (decisions for you)
 
-Each is a choice, not a defect. None is done today.
+Each is a choice, not a defect. None is done today. **Decided 21 Dec 2026: they remain gaps for now.**
+Look at them again **three months after orders go live in production** (calendar it on the go-live
+day), with what the first months showed: whether a backup failed, how often a login was lost, how
+the weekly look went.
 
 1. **One person, one Apple account.** Options: Apple's Legacy Contact and Recovery Contact, or a
    sealed recovery sheet held by someone you trust.
