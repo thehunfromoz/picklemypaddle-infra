@@ -213,7 +213,7 @@ record what ran, not which prompts you saw, so "would have asked" means "not cov
 | Read-only shell | `ls`, `cat`, `head`, `tail`, `grep`, `cut`, `wc`, `sort`, `uniq`, `diff`, `date`, `which`, `ps`, `lsof`, `sleep`, `mkdir` | They only look. (`sed` isn't here: its `w` command writes any file. Claude reads line ranges with its Read tool.) |
 | git, read-only | `git status/log/diff/show/fetch/branch/rev-parse` also in the form `git -C <dir> …`; `git grep`, `ls-tree`, `reflog`, `remote -v`, `worktree list`, `stash list`, `config --get` | Looking at other clones and branches. |
 | git, local-only writes | `git merge`, `git stash push/pop`, `git worktree add` | Change only the local clone; pushing stays limited to `scrum-*` branches. |
-| git push | `git push -q [-u] origin scrum-*` (the `-q` forms) | Same branches as before. |
+| git push | `git push [-q] [-u] origin <branch>` for any branch except `main` (changed 21 Dec 2026; `scrum-*` only before) | The working agreement below. Pushing `main`, deleting a branch, `:branch` and `+branch` refspecs, force pushes and tags are denied. |
 | gh | `gh api rate_limit` | Read-only. |
 | pnpm | `pnpm -C <dir>` and `pnpm --filter <pkg>` with install, run, test, exec, check, lint, build, typecheck | The verbs already allowed, from another folder. |
 | Other | `python3 -m json.tool`, `bash ci/container-test.sh`, `npm view`, `curl` to `localhost` | Named in the docs or read-only. |
@@ -237,6 +237,23 @@ Atlassian: creating or editing issues and any Confluence write (refinement work 
 `executeWrite` and `executeDestructive`. The other connectors (Supabase, Postman, Figma, Google Drive,
 Swagger) aren't used in this project.
 
+**Changed 21 Dec 2026** (the working agreement, SCRUM-137; `tests/workspace_settings_test.py` holds these):
+
+- `git push` of **any branch except `main`** is allowed. Denied in every form: `main` (including `HEAD:main` and
+  `scrum-1:main`), `--delete`, a `:branch` refspec, a `+branch` refspec, `-f`/`--force`, and tags.
+- `WebFetch` and `WebSearch` are allowed (research on new sites inside an approved batch), and the
+  `atlassian` server's `createJiraIssue` and `editJiraIssue`. The claude.ai Atlassian connector is on the
+  deprecated V1 endpoint (SCRUM-127) and gets no new permissions.
+- **`Edit` is denied on `.git/hooks/`**: a hook is code that runs on the next git command, outside every
+  permission rule. After it was applied, `git clone` and `git init` were checked in the sandbox
+  [To confirm: result, recorded in SCRUM-137].
+- `sandbox.excludedCommands` is `docker *`, `gh *`, `ssh pmp-staging *`, `git push *`. Those four run outside
+  the sandbox, so Claude runs each **bare, one per call** (a pipe, `;` or `&&` keeps it sandboxed, where it
+  fails). `docker` can still mount your home folder: accepted on 20 Dec 2026.
+- **How Attila applies a settings change:** it is a PR he merges, because it widens Claude's access.
+  Claude prepares the test and docs; Attila edits `workspace/.claude/settings.json` on that branch, runs the
+  settings test, pushes, merges, and then pulls `main` in the infra clone and restarts Claude Code.
+
 **Changed 16 Dec 2026** (leaving auto mode; `tests/workspace_settings_test.py` holds these):
 
 - `Edit` is denied on `.claude/settings.json` and `.claude/settings.local.json`, so Claude can't edit what
@@ -252,7 +269,7 @@ Swagger) aren't used in this project.
 (which saves to `.claude/settings.local.json`), and off the same way.
 
 - Retrying a blocked command outside the sandbox is off (`allowUnsandboxedCommands: false`).
-- `docker`, `gh`, `ssh pmp-staging` and the listed `git push … origin scrum-*` forms are excluded: they run
+- `docker`, `gh`, `ssh pmp-staging` and `git push *` are excluded: they run
   outside it, under the permission rules only. Pushes need this because git's credential helper is
   `osxkeychain` and `~/Library` is denied.
 - An exclusion only matches when the command is run bare: `docker version; echo $?` stays sandboxed and fails.

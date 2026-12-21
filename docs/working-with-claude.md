@@ -59,6 +59,15 @@ UAT → next batch.**
   production, security controls or what runs as root on home-vps1 (`staging/pmp-staging`,
   `claude-access.sh`, `install.sh`), flagged. Nothing is built until he approves. Work found
   outside the approved batch goes back to him first.
+- **Working agreement (20 and 21 Dec 2026):** inside an approved batch Claude does not ask before: creating
+  and editing Jira tickets, links and comments and moving statuses; pushing any branch except `main`;
+  researching on the web; merging that batch's PRs once the checks are green, the tests ran and the review
+  is done; installing to staging (`ssh pmp-staging install`) after a change under `staging/` merges. **Stays
+  Attila's:** UAT sign-off, tags and releases, settings and rulesets, a PR that widens Claude's access
+  (the settings, `pmp-staging`, `claude-access.sh`, `install.sh`), anything on production, spending money,
+  and anything outside the approved batch. Claude runs `docker`, `gh`, `ssh pmp-staging` and `git push` bare,
+  one per call (see [the Mac runbook](../runbooks/claude-code-mac.md#sandbox-configured-16-dec-2026)). Reporting:
+  a daily digest (a Jira comment or message at the end of the day), plus a message for a blocker or UAT.
 - **Definition of Done (standard):** CI green, with the new tests seen in the counts; **a regression
   test for every acceptance criterion, each seen failing once**; the story's qa-gates row updated;
   deployed to staging with a green `staging/home-vps1` tick; docs and runbooks updated in the same
