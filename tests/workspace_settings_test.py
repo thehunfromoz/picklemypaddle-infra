@@ -58,7 +58,13 @@ class WorkspaceSettingsTest(unittest.TestCase):
         for command in ('git push origin main', 'git push -q origin main', 'git push origin HEAD:main',
                         'git push origin scrum-1:main', 'git push origin --delete scrum-1', 'git push origin :scrum-1',
                         'git push origin +scrum-1', 'git push -f origin scrum-1', 'git push --force origin scrum-1',
-                        'git push origin v1.0.0', 'git push --tags'):
+                        'git push origin v1.0.0', 'git push --tags',
+                        # more ways to the same harm (a security review of 21 Dec 2026): another ref name for main,
+                        # every branch at once, a mirror, a prune, other programs, another repository
+                        'git push origin HEAD:refs/heads/main', 'git push origin refs/heads/main', 'git push -q origin --mirror',
+                        'git push -q origin --all', 'git push origin -d scrum-1', 'git push -q origin --prune',
+                        'git push --receive-pack=evil origin scrum-1', 'git push --exec=evil origin scrum-1',
+                        'git push --repo=../other origin scrum-1'):
             self.assertFalse(shell_allowed(command), command)
 
     def test_claude_cannot_write_git_hooks(self):

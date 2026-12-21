@@ -240,8 +240,14 @@ Swagger) aren't used in this project.
 **Changed 21 Dec 2026** (the working agreement, SCRUM-137; `tests/workspace_settings_test.py` holds these):
 
 - `git push` of **any branch except `main`** is allowed. Denied in every form: `main` (including `HEAD:main` and
-  `scrum-1:main`), `--delete`, a `:branch` refspec, a `+branch` refspec, `-f`/`--force`, and tags.
-- `WebFetch` and `WebSearch` are allowed (research on new sites inside an approved batch), and the
+  `scrum-1:main`, `refs/heads/main`), `--delete`/`-d`, a `:branch` refspec, a `+branch` refspec, `-f`/`--force`,
+  `--mirror`, `--all`, `--prune`, `--receive-pack`, `--exec`, `--repo`, and tags. These are pattern matches, a
+  second layer: the real guard for `main` and release tags is GitHub's rulesets (a change to `main` needs a
+  pull request with passing checks; tags are blocked), which Claude's account cannot change.
+- `WebFetch` and `WebSearch` are allowed **for any site** (Attila's choice, 21 Dec 2026: research on new sites
+  inside an approved batch). The cost: a page Claude reads could carry instructions, and a fetch can send a
+  URL somewhere. The sandbox's network list does not cover these tools. Narrow it to named sites if that
+  worries you. Also allowed: the
   `atlassian` server's `createJiraIssue` and `editJiraIssue`. The claude.ai Atlassian connector is on the
   deprecated V1 endpoint (SCRUM-127) and gets no new permissions.
 - **`Edit` is denied on `.git/hooks/`**: a hook is code that runs on the next git command, outside every
