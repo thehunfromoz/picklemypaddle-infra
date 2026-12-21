@@ -250,8 +250,11 @@ Swagger) aren't used in this project.
   worries you. Also allowed: the
   `atlassian` server's `createJiraIssue` and `editJiraIssue`. The claude.ai Atlassian connector is on the
   deprecated V1 endpoint (SCRUM-127) and gets no new permissions.
-- **`Edit` is denied on `.git/hooks/`**: a hook is code that runs on the next git command, outside every
-  permission rule. After it was applied, `git clone` and `git init` were checked in the sandbox
+- **`Edit` is denied on `.git/hooks/` and `.git/config`**: a hook, or a config setting such as
+  `core.hooksPath`, is code that runs on the next git command, outside every permission rule. The sandbox
+  already refuses a sandboxed command's write to `.git/hooks` in the project repos (probed 21 Dec 2026:
+  "operation not permitted"); in a repo created under the temp folder it does not, but `git push` only runs
+  outside the sandbox from a project folder, because `git -C <dir> push` doesn't match the exclusion. After it was applied, `git clone` and `git init` were checked in the sandbox
   [To confirm: result, recorded in SCRUM-137].
 - `sandbox.excludedCommands` is `docker *`, `gh *`, `ssh pmp-staging *`, `git push *`. Those four run outside
   the sandbox, so Claude runs each **bare, one per call** (a pipe, `;` or `&&` keeps it sandboxed, where it

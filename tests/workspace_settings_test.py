@@ -70,6 +70,8 @@ class WorkspaceSettingsTest(unittest.TestCase):
     def test_claude_cannot_write_git_hooks(self):
         # A hook is code that runs on the next git command, outside any permission rule.
         self.assertIn('Edit(**/.git/hooks/**)', DENY)
+        # The same for the config: a core.hooksPath or core.pager there runs code on the next git command.
+        self.assertIn('Edit(**/.git/config)', DENY)
 
     def test_web_research_and_jira_ticket_work_are_allowed(self):
         for rule in ('WebFetch', 'WebSearch', 'mcp__atlassian__createJiraIssue', 'mcp__atlassian__editJiraIssue'):
