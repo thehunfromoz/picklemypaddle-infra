@@ -254,8 +254,9 @@ Swagger) aren't used in this project.
   `core.hooksPath`, is code that runs on the next git command, outside every permission rule. The sandbox
   already refuses a sandboxed command's write to `.git/hooks` in the project repos (probed 21 Dec 2026:
   "operation not permitted"); in a repo created under the temp folder it does not, but `git push` only runs
-  outside the sandbox from a project folder, because `git -C <dir> push` doesn't match the exclusion. After it was applied, `git clone` and `git init` were checked in the sandbox
-  [To confirm: result, recorded in SCRUM-137].
+  outside the sandbox from a project folder, because `git -C <dir> push` doesn't match the exclusion. After the settings were applied (22 Dec 2026), `git init` and `git clone` of a local repo into the
+  temp folder worked in the sandbox, and a sandboxed write to `.git/hooks/` and to `.git/config` of a
+  project repo was refused ("operation not permitted"). Recorded in SCRUM-137.
 - `sandbox.excludedCommands` is `docker *`, `gh *`, `ssh pmp-staging *`, `git push *`. Those four run outside
   the sandbox, so Claude runs each **bare, one per call** (a pipe, `;` or `&&` keeps it sandboxed, where it
   fails). `docker` can still mount your home folder: accepted on 20 Dec 2026.
